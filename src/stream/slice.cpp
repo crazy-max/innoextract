@@ -21,14 +21,11 @@
 #include "stream/slice.hpp"
 
 #include <sstream>
-#include <cstring>
 #include <limits>
-
 
 #include <boost/cstdint.hpp>
 #include <boost/algorithm/string/predicate.hpp>
 #include <boost/filesystem/operations.hpp>
-#include <boost/range/size.hpp>
 
 #include <boost/version.hpp>
 #if BOOST_VERSION >= 107200
@@ -40,15 +37,6 @@
 #include "util/log.hpp"
 
 namespace stream {
-
-namespace {
-
-const char slice_ids[][8] = {
-	{ 'i', 'd', 's', 'k', 'a', '1', '6', 0x1a },
-	{ 'i', 'd', 's', 'k', 'a', '3', '2', 0x1a },
-};
-
-} // anonymous namespace
 
 slice_reader::slice_reader(std::istream * istream, boost::uint64_t offset)
 	: data_offset(offset),
@@ -109,19 +97,18 @@ bool slice_reader::open_file(const path_type & file) {
 		ifs.close();
 		throw slice_error("could not read slice magic number in \"" + file.string() + "\"");
 	}
-	bool found = false;
-	for(size_t i = 0; boost::size(slice_ids); i++) {
-		if(!std::memcmp(magic, slice_ids[i], 8)) {
-			found = true;
-			break;
-		}
-	}
-	if(!found) {
+	const size_t size_width = slice_size_field_width(magic);
+	if(!size_width) {
 		ifs.close();
 		throw slice_error("bad slice magic number in \"" + file.string() + "\"");
 	}
 	
-	slice_size = util::load<boost::uint32_t>(ifs);
+	// Inno Setup >= 6.5.2 ('idskb32') uses a 64-bit size, older slices a 32-bit one.
+	if(size_width == 8) {
+		slice_size = util::load<boost::uint64_t>(ifs);
+	} else {
+		slice_size = util::load<boost::uint32_t>(ifs);
+	}
 	if(ifs.fail()) {
 		ifs.close();
 		throw slice_error("could not read slice size in \"" + file.string() + "\"");
