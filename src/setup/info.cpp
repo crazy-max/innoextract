@@ -81,7 +81,12 @@ void load_wizard_images(std::istream & is, const setup::version & version,
 	
 	size_t count = 1;
 	if(version >= INNO_VERSION(5, 6, 0)) {
-		count = util::load<boost::uint32_t>(is);
+		boost::uint32_t stored_count = util::load<boost::uint32_t>(is);
+		if(version >= INNO_VERSION(6, 6, 1) && stored_count == boost::uint32_t(-1)) {
+			// Dynamic dark images are identical to the regular images and not stored again
+			stored_count = 0;
+		}
+		count = stored_count;
 	}
 	
 	if(entries & (info::WizardImages | info::NoSkip)) {
