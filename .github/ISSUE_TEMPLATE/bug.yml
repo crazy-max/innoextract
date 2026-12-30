@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a problem building or using innoextract
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the [support guidelines](https://github.com/crazy-max/innoextract/blob/master/.github/SUPPORT.md) before filing.
+        Remove passwords and private information from commands and logs.
+  - type: textarea
+    attributes:
+      label: Description
+      description: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact command and any relevant output.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Environment
+      description: Include your OS, installation method and the output of `innoextract --version` or the source revision.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Installer details
+      description: |
+        For installer problems, paste the output of `innoextract --data-version setup.exe` and `innoextract --info setup.exe`.
+        If possible, include a public download link and SHA-256 checksum or a minimal Inno Setup script.

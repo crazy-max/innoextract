@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest an improvement to innoextract
+body:
+  - type: textarea
+    attributes:
+      label: Use case
+      description: What are you trying to do and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed change
+      description: How should innoextract behave? Include an example if possible.
+    validations:
+      required: true
