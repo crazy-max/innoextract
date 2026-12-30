@@ -19,7 +19,7 @@ innoextract - tool to extract installers created by Inno Setup
 To extract a multi-part installer with external data files, only the executable (.exe) file needs to be given as an argument to \fBinnoextract\fP.
 .SH OPTIONS SUMMARY
 .PP
-Here is a short summary of the options available in innoextract. Please refer to the detailed  documentation below for a complete description.
+See OPTIONS below for a detailed description of each option.
 .TP
 .B Generic options:
 .nf
@@ -47,7 +47,7 @@ Here is a short summary of the options available in innoextract. Please refer to
 .nf
     \-\-codepage \fICODEPAGE\fP  Encoding for ANSI strings
     \-\-collisions \fIACTION\fP  How to handle duplicate files
-    \-\-default\-language   Default language for renaming
+    \-\-default\-language \fILANG\fP Default language for renaming
     \-\-dump               Dump contents without converting filenames
  \-L \-\-lowercase          Convert extracted filenames to lower-case
  \-T \-\-timestamps \fITZ\fP      Timezone for file times or "local" or "none"
@@ -80,7 +80,7 @@ Here is a short summary of the options available in innoextract. Please refer to
 \fB--\fP
 Treat all arguments after this one as files, even if they begin with a dash.
 .TP
-\fB\-\-check\-password\fB
+\fB\-\-check\-password\fP
 Abort processing if the password provided using the \fB\-\-password\fP or \fB\-\-password\-file\fP option does not match the checksum stored in the installer.
 
 The password checksum used for this check can be retrieved using the \fB\-\-show\-password\fP option.
@@ -127,7 +127,7 @@ By default
 .B innoextract
 will try to detect if the terminal supports shell escape codes and enable or disable color output accordingly. Specifically, colors will be enabled if both \fBstdout\fP and \fBstderr\fP point to a TTY, the \fBTERM\fP environment variable is not set to "\fBdumb\fP" and the \fBNO_COLOR\fP environment variable is unset. Pass \fB1\fP or \fBtrue\fP to \fB\-\-color\fP to force color output. Pass \fB0\fP or \fBfalse\fP to never output color codes.
 .TP
-\fB\-V\FP, \fB\-\-data\-version\fP
+\fB\-V\fP, \fB\-\-data\-version\fP
 Print the Inno Setup data version of the installer and exit immediately.
 
 The version printed using this option is the one stored in the setup file and can differ from the version printed with other actions as the stored data version is not always correct.
@@ -198,7 +198,7 @@ The expression is always matched against one or more full path components. Filte
 
 \fIEXPR\fP may contain one leading path separator, in which case the rest of the expression is matched against the start of the path. Otherwise, the expression is matched against any part of the path.
 
-The \fB\-\-include\fP option may be repeated in order allow files matching against one of multiple patterns. If \fB\-\-include\fP is not used, all files are processed.
+Repeat \fB\-\-include\fP to process files matching any of the specified paths. If \fB\-\-include\fP is not used, all files are processed.
 .TP
 \fB\-i\fP \fB\-\-info\fP
 This is a convenience option to enable all actions that print information about the installer.
@@ -263,14 +263,14 @@ Extract all files into the given directory. By default, \fBinnoextract\fP will e
 If the specified directory does not exist, it will be created. However, the parent directory must exist or extracting will fail.
 .TP
 \fB\-P\fP, \fB\-\-password \fIPASSWORD\fP
-Specifies the password to decrypt encrypted files. The password is assumed to be encoded as UTF-8 and converted the internal encoding according used in the installer as needed.
+Specify the password to decrypt encrypted files. The password is read as UTF-8 and converted to the installer's encoding as needed.
 
 Use the \fB\-\-password-file\fP option to load the password from a file or standard input instead. This option cannot be combined with \fB\-\-password-file\fP.
 
 If this password does not match the checksum stored in the installer, encrypted files will be skipped but unencrypted files will still be extracted. Use the \fB\-\-check\-password\fP option to abort processing entirely if the password is incorrect.
 .TP
 \fB\-\-password-file\fP \fIFILE\fP
-Load a password form the specified file. Only the first line excluding the terminating carriage return and/or line break is used as the password. The password is assumed to be encoded as UTF-8 and converted the internal encoding according used in the installer as needed.
+Read the password from the first line of the specified UTF-8 file, excluding the line ending. The password is converted to the installer's encoding as needed.
 
 If the special file name "\fB-\fP" is used, the password will be read from standard input.
 
@@ -329,7 +329,7 @@ The default value for this option is \fBUTC\fP, causing innoextract to not adjus
 \fB\-v\fP, \fB\-\-version\fP
 Print the \fBinnoextract\fP version number and supported Inno Setup versions.
 
-If combined with the \fB\-\-silent\fP option, only the version \fInumber\fP is printed. Otherwise, the output will contain the name (innoextract) followed by the version number on the first line, and, unless the \fB\-\-quiet\fP options is specified, the range of supported Inno Setup installer versions on the second line.
+With \fB\-\-silent\fP, print only the version number. Otherwise, print the program name and version number, followed by the range of supported Inno Setup versions unless \fB\-\-quiet\fP is specified.
 .TP
 \fB\-\-no\-warn\-unused\fP
 By default, innoextract will print a warning if it encounters \fI.bin\fP files that look like they could be part of the setup but are not used. This option disables that warning.
@@ -346,7 +346,7 @@ Syntax or usage error
 .IP \fB2+\fP
 Broken or unsupported setup file, or input/output error
 .SH LIMITATIONS
-There is no support for extracting individual components and limited support for filtering by name.
+Individual Inno Setup components cannot be selected for extraction. The \fB\-\-include\fP option matches whole path components, not parts of filenames.
 
 Included scripts and checks are not executed.
 
