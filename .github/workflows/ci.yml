@@ -84,22 +84,8 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          -
-            arch: arm64
-            runner: macos-15
-            artifact: innoextract-darwin-arm64
-            cxx_flags: ""
-          -
-            arch: amd64
-            runner: macos-15-intel
-            artifact: innoextract-darwin-amd64
-            cxx_flags: "-isystem /usr/local/include"
     steps:
       -
         name: Checkout
@@ -113,8 +99,6 @@ jobs:
         run: brew install boost bzip2 icu4c@78 libiconv lz4 xz zlib zstd
       -
         name: Configure
-        env:
-          CXXFLAGS: ${{ matrix.cxx_flags }}
         run: |
           cmake --version
           brew_deps=(boost bzip2 icu4c@78 libiconv lz4 xz zlib zstd)
@@ -165,7 +149,7 @@ jobs:
         name: Prepare release binary
         id: asset
         run: |
-          name="${{ matrix.artifact }}"
+          name="innoextract-darwin-arm64"
           mkdir -p release
           cp "${{ github.workspace }}/dist/bin/innoextract" "release/${name}"
           echo "name=${name}" >> "${GITHUB_OUTPUT}"
@@ -474,8 +458,6 @@ jobs:
             artifact: innoextract-linux-arm64
           - runner: macos-15
             artifact: innoextract-darwin-arm64
-          - runner: macos-15-intel
-            artifact: innoextract-darwin-amd64
           - runner: windows-2025
             artifact: innoextract-windows-amd64.exe
     steps:
