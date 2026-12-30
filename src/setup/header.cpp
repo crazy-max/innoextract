@@ -196,7 +196,11 @@ void header::load(std::istream & is, const version & version) {
 	} else {
 		uninstall_icon_name.clear();
 	}
-	is >> util::binary_string(base_filename);
+	if(version < INNO_VERSION(7, 1, 1)) {
+		is >> util::binary_string(base_filename);
+	} else {
+		base_filename.clear();
+	}
 	if(version >= INNO_VERSION(1, 3, 0) && version < INNO_VERSION(5, 2, 5)) {
 		is >> util::ansi_string(license_text);
 		is >> util::ansi_string(info_before);
