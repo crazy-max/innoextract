@@ -1,4 +1,14 @@
 
+innoextract 1.14.0 (2026-12-30)
+ - Added support for Inno Setup 7.1.1 installers
+ - Added support for the AiR Setup 5.2.0 variant
+ - Added Windows arm64 release binaries and end-to-end extraction tests
+ - Dropped macOS amd64 release binaries and end-to-end extraction tests
+ - Fixed CMake 4.5 configuration failures with -Werror=author
+ - Fixed an isatty declaration conflict with newer MinGW headers
+ - Switched Windows amd64 builds to MSYS2 UCRT64
+ - Updated GitHub Actions runners to Ubuntu 26.04 and macOS 26
+
 innoextract 1.13.0 (2026-08-18)
  - Fixed printing SHA-256 checksums to use the stored SHA-256 digest instead of SHA-1 bytes
  - Fixed collision rename suffixes so component and language expressions containing path separators cannot create nested output paths
