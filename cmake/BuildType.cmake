@@ -49,33 +49,33 @@ if(MSVC)
 		
 		# TODO TEMP - disable very noisy warning
 		# Conversion from 'A' to 'B', possible loss of data
-		add_definitions(/wd4244)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4244)
 		# warning C4245: 'return': conversion from 'A' to 'B', signed/unsigned mismatch
-		add_definitions(/wd4245)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4245)
 		# warning C4456: declaration of 'xxx' hides previous local declaration
-		add_definitions(/wd4456) # triggers on nested BOOST_FOREACH
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4456) # triggers on nested BOOST_FOREACH
 		# warning C4457: declaration of 'xxx' hides function parameter
-		add_definitions(/wd4457)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4457)
 		# warning C4458: declaration of 'xxx' hides class member
-		add_definitions(/wd4458)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4458)
 		# warning C4459: declaration of 'xxx' hides global declaration
-		add_definitions(/wd4459)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4459)
 		
 		# warning C4127: conditional expression is constant
-		add_definitions(/wd4127)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4127)
 		if(MSVC_VERSION LESS 1900)
 			# warning C4250: 'xxx': inherits 'std::basic_{i,o}stream::...' via dominance
-			add_definitions(/wd4250) # harasses you when inheriting from std::basic_{i,o}stream
+			list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4250) # harasses you when inheriting from std::basic_{i,o}stream
 			# warning C4510: 'enum_names<const char *>' : default constructor could not be generated
-			add_definitions(/wd4510)
+			list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4510)
 			# warning C4512: 'xxx' : assignment operator could not be generated
-			add_definitions(/wd4512) # not all classes need an assignment operator...
+			list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4512) # not all classes need an assignment operator...
 			# warning C4610: struct 'xxx' can never be instantiated - user defined constructor required
-			add_definitions(/wd4610)
+			list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4610)
 		endif()
-		add_definitions(/wd4702) # warns in Boost
-		add_definitions(/wd4706) # warns in Boost
-		add_definitions(/wd4996) # 'unsafe' stdlib functions used by Boost
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4702) # warns in Boost
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4706) # warns in Boost
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /wd4996) # 'unsafe' stdlib functions used by Boost
 		
 	endif()
 	
@@ -113,7 +113,7 @@ if(MSVC)
 	endforeach(flag_var)
 	
 	if(NOT MSVC_VERSION LESS 1900)
-		add_definitions(/utf-8)
+		list(APPEND INNOEXTRACT_COMPILE_OPTIONS /utf-8)
 	endif()
 	
 	# Turn on standards compliant mode
@@ -338,8 +338,8 @@ else(MSVC)
 		endif()
 		
 		if(IS_LIBCXX)
-			add_definitions(-D_LIBCPP_ENABLE_NODISCARD)
-			add_definitions(-D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_NODISCARD)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS)
 		endif()
 		
 	endif(SET_WARNING_FLAGS)
@@ -359,39 +359,39 @@ else(MSVC)
 		add_cxxflag("-fsanitize=undefined")
 		if(ARX_HAVE_LIBCPP_HARDENING_MODE)
 			# libc++ 18+
-			add_definitions(-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
 		elseif(ARX_HAVE_LIBCPP_ENABLE_HARDENED_MODE)
 			# libc++ 17 - Full debug mode is now a compile-time option and all -D_LIBCPP_DEBUG=1 does is
 			# generate an #error if the library was not built in debug mode :|
-			add_definitions(-D_LIBCPP_ENABLE_HARDENED_MODE=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_HARDENED_MODE=1)
 		elseif(ARX_HAVE_LIBCPP_ENABLE_ASSERTIONS)
 			# libc++ 15-16 - Full debug mode is now a compile-time option and all -D_LIBCPP_DEBUG=1 does is
 			# generate an #error if the library was not built in debug mode :|
-			add_definitions(-D_LIBCPP_ENABLE_ASSERTIONS=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_ASSERTIONS=1)
 		elseif(IS_LIBCXX)
 			# older libc++
-			add_definitions(-D_LIBCPP_DEBUG=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_DEBUG=1)
 		else()
 			# libstdc++
-			add_definitions(-D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -D_GLIBCXX_SANITIZE_VECTOR)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_GLIBCXX_DEBUG -D_GLIBCXX_DEBUG_PEDANTIC -D_GLIBCXX_SANITIZE_VECTOR)
 			set(disable_libstdcxx_debug "-U_GLIBCXX_DEBUG -U_GLIBCXX_DEBUG_PEDANTIC")
 		endif()
 	elseif(DEBUG)
 		if(ARX_HAVE_LIBCPP_HARDENING_MODE)
 			#libc++ 18+
-			add_definitions(-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
 		elseif(ARX_HAVE_LIBCPP_ENABLE_HARDENED_MODE)
 			# libc++ 17
-			add_definitions(-D_LIBCPP_ENABLE_HARDENED_MODE=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_HARDENED_MODE=1)
 		elseif(ARX_HAVE_LIBCPP_ENABLE_ASSERTIONS)
 			# libc++ 15-16
-			add_definitions(-D_LIBCPP_ENABLE_ASSERTIONS=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_ENABLE_ASSERTIONS=1)
 		elseif(IS_LIBCXX)
 			# older libc++ - 0 means light checks only, it does not mean no checks
-			add_definitions(-D_LIBCPP_DEBUG=0)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_LIBCPP_DEBUG=0)
 		else()
 			# libstdc++
-			add_definitions(-D_GLIBCXX_ASSERTIONS=1)
+			list(APPEND INNOEXTRACT_DEFINITIONS -D_GLIBCXX_ASSERTIONS=1)
 		endif()
 	endif()
 	
