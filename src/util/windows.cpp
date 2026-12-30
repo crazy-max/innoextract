@@ -514,7 +514,7 @@ int main() {
 	{
 		wchar_t ** wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
 		args.resize(size_t(argc));
-		argv = new char *[argc + 1];
+		argv = new char *[args.size() + 1];
 		argv[argc] = NULL;
 		for(size_t i = 0; i < args.size(); i++) {
 			util::utf16le_to_wtf8(std::string(reinterpret_cast<char *>(wargv[i]), wcslen(wargv[i]) * 2), args[i]);
