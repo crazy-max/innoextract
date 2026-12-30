@@ -10,7 +10,7 @@
 # innoextract
 
 innoextract unpacks [Inno Setup](https://jrsoftware.org/isinfo.php) installers
-on non-Windows systems without running the installer or using Wine. It supports
+on Linux, macOS and Windows without running the installer. It supports
 installers created with Inno Setup 1.2.10 through 7.1.1.
 
 This project began as a fork of Daniel Scharrer's
@@ -31,83 +31,78 @@ ___
   - [Install options](#install-options)
 - [Run](#run)
 - [Limitations](#limitations)
+- [Contributing](#contributing)
 - [Disclaimer](#disclaimer)
 - [License](#license)
 
 ## Dependencies
 
-* **[Boost](https://www.boost.org/) 1.37** or newer
-* **liblzma** from [xz-utils](https://tukaani.org/xz/) *(optional)*
-* **iconv** (*optional*, either as part of the system libc, as is the case with
-  [glibc](https://www.gnu.org/software/libc/) and [uClibc](https://uclibc.org/),
-  or as a separate [libiconv](https://www.gnu.org/software/libiconv/))
+To build innoextract, install a C++ compiler, [CMake](https://cmake.org/)
+and the following development libraries.
 
-For Boost you will need the headers as well as the `iostreams`, `filesystem`,
-`date_time` and `program_options` libraries. Older Boost versions may work but
-are not actively supported. The boost `iostreams` library needs to be built with
-zlib and bzip2 support.
-
-While innoextract can be built without liblzma by manually setting
-`-DUSE_LZMA=OFF`, it is highly recommended and you won't be able to extract most
-installers created by newer Inno Setup versions without it.
-
-To build innoextract you will also need **[CMake](https://cmake.org/) 2.8** and
-a working C++ compiler, as well as the development headers for
-liblzma and boost.
-
-The [original project](https://constexpr.org/innoextract/) lists Linux packages
-and platform-specific [build instructions](https://constexpr.org/innoextract/install).
-Those packages may differ from this version.
+* **[Boost](https://www.boost.org/) 1.37 or newer** with `iostreams`,
+  `filesystem`, `date_time` and `program_options`. Boost versions before 1.69
+  also require the `system` library. Boost.Iostreams needs zlib and bzip2
+  support.
+* **[liblzma](https://tukaani.org/xz/)** is optional but needed to extract
+  most modern installers. Use `-DUSE_LZMA=OFF` to build without it.
+* **iconv** is optional for character conversion on non-Windows systems.
+  It may be part of the system C library or provided by
+  [libiconv](https://www.gnu.org/software/libiconv/). Windows uses the
+  Win32 API by default.
 
 ## Compile and install
 
-Run these commands from the source directory to compile innoextract.
+With a recent version of CMake, run these commands from the source directory.
 
 ```sh
-mkdir -p build && cd build
-cmake ..
-make
+cmake -S . -B build
+cmake --build build --config Release
 ```
 
-Run the following command as root to install the binaries system-wide.
+To install innoextract, run the following command. You may need elevated
+privileges for a system-wide installation.
 
 ```sh
-make install
+cmake --install build --config Release
 ```
 
-Pass `-D<option>=<value>` to `cmake` to set build and install options.
-For development, use `-DDEVELOPER=1` to enable debug output and fast
-incremental builds.
+Pass `-D<option>=<value>` when configuring the build. For example, use
+`-DCMAKE_INSTALL_PREFIX="$HOME/.local"` on Linux to install for your user
+account. See the [contributing guide](.github/CONTRIBUTING.md) for a
+development build with tests enabled.
 
 ### Build options
 
-| Option                    | Default   | Description                                                                                                                                                                                     |
-|---------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `BUILD_DECRYPTION`        | `ON`      | Build decryption support.                                                                                                                                                                       |
-| `USE_LZMA`                | `ON`      | Use `liblzma`.                                                                                                                                                                                  |
-| `WITH_CONV`               | *not set* | The charset conversion library to use. Valid values are `iconv`, `win32` and `builtin`¹. If not set, a library appropriate for the target platform will be chosen.                              |
-| `CMAKE_BUILD_TYPE`        | `Release` | Set to `Debug` to enable debug output.                                                                                                                                                          |
-| `DEBUG`                   | `OFF`²    | Enable debug output and runtime checks.                                                                                                                                                         |
-| `DEBUG_EXTRA`             | `OFF`     | Expensive debug options.                                                                                                                                                                        |
-| `SET_WARNING_FLAGS`       | `ON`      | Adjust compiler warning flags. This should not affect the produced binaries but is useful to catch potential problems.                                                                          |
-| `SET_NOISY_WARNING_FLAGS` | `OFF`     | Enable warnings with false positives many cases that still need to be fixed.                                                                                                                    |
-| `SET_OPTIMIZATION_FLAGS`  | `ON`      | Adjust compiler optimization flags.                                                                                                                                                             |
-| `CXX_STD_VERSION`         | `2017`    | Maximum C++ standard version to enable.                                                                                                                                                         |
-| `USE_DYNAMIC_UTIMENSAT`   | `OFF`     | Dynamically load utimensat(2) if not available at compile time.                                                                                                                                 |
-| `USE_STATIC_LIBS`         | `OFF`³    | Turns on static linking for all libraries, using `-static` with MinGW and `-static-libgcc` / `-static-libstdc++` with other GCC-like toolchains. You can also use the individual options below: |
-| `LZMA_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `liblzma`.                                                                                                                                                                      |
-| `Boost_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link Boost. See also `FindBoost.cmake`.                                                                                                                                              |
-| `ZLIB_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `libz`. (used via Boost)                                                                                                                                                        |
-| `BZip2_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link `libbz2`. (used via Boost)                                                                                                                                                      |
-| `iconv_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link `libiconv`.                                                                                                                                                                     |
-| `STRICT_USE`              | `OFF`     | Abort if there are missing optional dependencies.                                                                                                                                               |
-| `DEVELOPER`               | `OFF`     | Enable build options suitable for developers⁵.                                                                                                                                                  |
-| `FASTLINK`                | `OFF`⁶    | Optimize for link speed.                                                                                                                                                                        |
-| `USE_LTO`                 | `ON`²     | Use link-time code generation.                                                                                                                                                                  |
-| `USE_LD`                  | `best`⁸   | Linker to use - `default`, `mold`, `lld`, `gold`, `bfd` or `best`                                                                                                                               |
-| `BUILD_TESTS`             | `OFF`⁶    | Build unit tests that can be run using `make check`                                                                                                                                             |
-| `RUN_TESTS`               | `OFF`⁷    | Automatically run tests                                                                                                                                                                         |
-| `RUN_TARGET`              | (none)    | Wrapper to run binaries produced in the build process                                                                                                                                           |
+| Option                    | Default   | Description                                                                         |
+|---------------------------|-----------|-------------------------------------------------------------------------------------|
+| `BUILD_DECRYPTION`        | `ON`      | Build decryption support.                                                           |
+| `USE_LZMA`                | `ON`      | Use `liblzma`.                                                                      |
+| `WITH_CONV`               | *not set* | Character conversion backend. Choose `iconv`, `win32` (Windows only) or `builtin`¹. |
+| `CMAKE_BUILD_TYPE`        | `Release` | Set to `Debug` to enable debug output.                                              |
+| `DEBUG`                   | `OFF`²    | Enable debug output and runtime checks.                                             |
+| `DEBUG_EXTRA`             | `OFF`     | Expensive debug options.                                                            |
+| `SET_WARNING_FLAGS`       | `ON`      | Adjust compiler warning flags.                                                      |
+| `SET_NOISY_WARNING_FLAGS` | `OFF`     | Enable additional warnings that may produce false positives.                        |
+| `SET_OPTIMIZATION_FLAGS`  | `ON`      | Adjust compiler optimization flags.                                                 |
+| `CXX_STD_VERSION`         | `2017`    | Maximum C++ standard version to enable.                                             |
+| `USE_DYNAMIC_UTIMENSAT`   | `OFF`     | Dynamically load utimensat(2) if not available at compile time.                     |
+| `USE_STATIC_LIBS`         | `OFF`³    | Prefer static libraries and enable static runtime linking where supported.          |
+| `LZMA_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link `liblzma`.                                                          |
+| `Boost_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link Boost.                                                              |
+| `ZLIB_USE_STATIC_LIBS`    | `OFF`⁴    | Statically link zlib for Boost.Iostreams.                                           |
+| `BZip2_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link bzip2 for Boost.Iostreams.                                          |
+| `iconv_USE_STATIC_LIBS`   | `OFF`⁴    | Statically link `libiconv`.                                                         |
+| `STRICT_USE`              | `OFF`     | Abort if there are missing optional dependencies.                                   |
+| `DEVELOPER`               | `OFF`     | Enable developer defaults⁵.                                                         |
+| `CONTINUOUS_INTEGRATION`  | `OFF`     | Enable CI defaults⁵.                                                                |
+| `WERROR`                  | `OFF`     | Treat compiler warnings as errors.                                                  |
+| `FASTLINK`                | `OFF`⁶    | Optimize for link speed.                                                            |
+| `USE_LTO`                 | `ON`⁹     | Enable link-time optimization when supported.                                       |
+| `USE_LD`                  | `best`⁸   | Select `default`, `mold`, `lld`, `gold`, `bfd` or `best`.                           |
+| `BUILD_TESTS`             | `OFF`⁶    | Build unit tests for CTest.                                                         |
+| `RUN_TESTS`               | `OFF`⁷    | Run unit tests as part of the default build target.                                 |
+| `RUN_TARGET`              | (none)    | Wrapper for running binaries during the build.                                      |
 
 1. The builtin charset conversion only supports Windows-1252 and UTF-16LE. This
    is normally enough for filenames, but custom message strings (which can be
@@ -115,24 +110,25 @@ incremental builds.
 2. Enabled automatically if `CMAKE_BUILD_TYPE` is set to `Debug`.
 3. Under Windows, the default is `ON`.
 4. Default is `ON` if `USE_STATIC_LIBS` is enabled.
-5. `DEVELOPER` enables `DEBUG`, `BUILD_TESTS`, `RUN_TESTS` and `FASTLINK` for
-   faster incremental builds and improved debug output unless you explicitly
-   set those options.
-6. Enabled automatically if `DEVELOPER` is enabled.
-7. Enabled automatically if `DEVELOPER` is enabled unless cross-compiling
-   without `RUN_TARGET` set.
-8. Disabled automatically (set to `default`) if both `SET_OPTIMIZATION_FLAGS`
-   and `FASTLINK` are disabled. `best` will select the most suited linker based
-   on availability and other settings such as `USE_LTO`.
+5. `DEVELOPER` enables `DEBUG`. `CONTINUOUS_INTEGRATION` enables `WERROR` and
+   `STRICT_USE`. Both modes also change the defaults described below.
+6. Enabled by default in developer and CI builds.
+7. Enabled by default in developer and CI builds unless cross-compiling
+   without `RUN_TARGET`.
+8. Defaults to `default` if both `SET_OPTIMIZATION_FLAGS` and `FASTLINK` are
+   disabled. `best` selects an available linker based on the build settings.
+9. Enabled by default when `SET_OPTIMIZATION_FLAGS` is on and `FASTLINK` is off.
 
 ### Install options
 
-| Option                      | Default              | Description                                   |
-|-----------------------------|----------------------|-----------------------------------------------|
-| `CMAKE_INSTALL_PREFIX`      | `/usr/local`         | Where to install innoextract.                 |
-| `CMAKE_INSTALL_BINDIR`      | `bin`                | Location for binaries (relative to prefix).   |
-| `CMAKE_INSTALL_DATAROOTDIR` | `share`              | Location for data files (relative to prefix). |
-| `CMAKE_INSTALL_MANDIR`      | `${DATAROOTDIR}/man` | Location for man pages (relative to prefix).  |
+These are typical Unix defaults.
+
+| Option                      | Default                            | Description                                   |
+|-----------------------------|------------------------------------|-----------------------------------------------|
+| `CMAKE_INSTALL_PREFIX`      | `/usr/local`                       | Where to install innoextract.                 |
+| `CMAKE_INSTALL_BINDIR`      | `bin`                              | Location for binaries (relative to prefix).   |
+| `CMAKE_INSTALL_DATAROOTDIR` | `share`                            | Location for data files (relative to prefix). |
+| `CMAKE_INSTALL_MANDIR`      | `${CMAKE_INSTALL_DATAROOTDIR}/man` | Location for man pages (relative to prefix).  |
 
 ## Run
 
@@ -140,6 +136,13 @@ Extract an installer into the current directory.
 
 ```sh
 innoextract setup.exe
+```
+
+List files without extracting them, then extract files under `app/data`.
+
+```sh
+innoextract --list setup.exe
+innoextract --include app/data setup.exe
 ```
 
 List the available options.
@@ -156,36 +159,33 @@ man 1 innoextract
 
 ## Limitations
 
-* There is no support for extracting individual components and limited support
-  for filtering by name.
+* You cannot select individual Inno Setup components. `--include` matches
+  complete file or directory names case-insensitively. It cannot match part
+  of a filename.
 * Included scripts and checks are not executed.
 * The mapping from Inno Setup variables like the application directory to
   subdirectories is hard-coded.
 * Names for data slice/disk files in multi-file installers must follow the
   standard naming scheme.
 
-A perhaps more complete, but Windows-only, tool to extract Inno Setup files is
-[innounp](http://innounp.sourceforge.net/).
-
-Extracting Windows installer executables created by programs other than
-Inno Setup is out of the scope of this project. The following tools can unpack
-some of these installers:
-
-* [cabextract](https://cabextract.org.uk/)
-* [unshield](https://github.com/twogood/unshield)
+innoextract only handles Inno Setup installers. For other formats, see
+[cabextract](https://cabextract.org.uk/) for Microsoft Cabinet files and
+[unshield](https://github.com/twogood/unshield) for InstallShield cabinets.
 
 ## Contributing
 
-Want to contribute? Awesome! The most basic way to show your support is to star
-the project, or to raise issues. You can also support this project by [**becoming a sponsor on GitHub**](https://github.com/sponsors/crazy-max)
-or by making a [PayPal donation](https://www.paypal.me/crazyws) to ensure this
-journey continues indefinitely!
+See the [support guidelines](.github/SUPPORT.md) to report a bug or request a
+feature. The [contributing guide](.github/CONTRIBUTING.md) explains how to
+build innoextract, run the tests and submit a pull request.
 
-Thanks again for your support, it is much appreciated! :pray:
+You can also support the project through
+[GitHub Sponsors](https://github.com/sponsors/crazy-max) or
+[PayPal](https://www.paypal.me/crazyws).
 
 ## Disclaimer
 
-This project is in no way associated with Inno Setup or [jrsoftware.org](https://jrsoftware.org/).
+This project is independent of Inno Setup and
+[jrsoftware.org](https://jrsoftware.org/).
 
 ## License
 
