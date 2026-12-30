@@ -27,12 +27,12 @@ jobs:
         include:
           -
             arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             artifact: innoextract-linux-amd64
             check_style: true
           -
             arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
             artifact: innoextract-linux-arm64
             check_style: false
     steps:
@@ -84,7 +84,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       -
@@ -452,11 +452,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: ubuntu-24.04
+          - runner: ubuntu-26.04
             artifact: innoextract-linux-amd64
-          - runner: ubuntu-24.04-arm
+          - runner: ubuntu-26.04-arm
             artifact: innoextract-linux-arm64
-          - runner: macos-15
+          - runner: macos-26
             artifact: innoextract-darwin-arm64
           - runner: windows-2025
             artifact: innoextract-windows-amd64.exe
@@ -510,7 +510,7 @@ jobs:
             --installers "${installers_dir}"
 
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write # required to create GitHub release
     needs:
