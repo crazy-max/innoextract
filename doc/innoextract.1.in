@@ -1,5 +1,4 @@
 .\" Manpage for innoextract.
-.\" Contact daniel@constexpr.org to correct errors or typos.
 .TH innoextract 1 "@CHANGELOG_0_STRING@" "@VERSION_0_STRING@@VERSION_SUFFIX@@GIT_SUFFIX_7@"
 .SH NAME
 innoextract - tool to extract installers created by Inno Setup
@@ -358,12 +357,12 @@ Names for data slice/disk files in multi-file installers must follow the standar
 \fBcabextract\fP(1), \fBunar\fP(1), \fBunrar\fP(1), \fBunshield\fP(1), \fBtzset\fP(3)
 .SH BUGS
 .PP
-Please report bugs to https://innoextract.constexpr.org/issues.
+Please report bugs to https://github.com/crazy-max/innoextract/issues.
 .SH CREDITS
 .PP
 \fBinnoextract\fP is distributed under the zlib/libpng license.  See the LICENSE file for details.
 .PP
-A website is available at https://constexpr.org/innoextract/.
+This version is maintained independently at https://github.com/crazy-max/innoextract.
 .PP
 This program uses the excellent lzma/xz decompression library written by Lasse Collin.
 .SH AUTHOR

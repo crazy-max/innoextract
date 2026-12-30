@@ -1,53 +1,85 @@
+<p align="center">
+  <a href="https://github.com/crazy-max/innoextract/releases/latest"><img src="https://img.shields.io/github/release/crazy-max/innoextract.svg?style=flat-square" alt="GitHub release"></a>
+  <a href="https://github.com/crazy-max/innoextract/releases/latest"><img src="https://img.shields.io/github/downloads/crazy-max/innoextract/total.svg?style=flat-square" alt="Total downloads"></a>
+  <a href="https://github.com/crazy-max/innoextract/actions"><img src="https://img.shields.io/github/actions/workflow/status/crazy-max/innoextract/ci.yml?label=ci&amp;logo=github&amp;style=flat-square" alt="CI Status"></a>
+  <br />
+  <a href="https://github.com/sponsors/crazy-max"><img src="https://img.shields.io/badge/sponsor-crazy--max-181717.svg?logo=github&amp;style=flat-square" alt="Become a sponsor"></a>
+  <a href="https://www.paypal.me/crazyws"><img src="https://img.shields.io/badge/donate-paypal-00457c.svg?logo=paypal&amp;style=flat-square" alt="Donate via PayPal"></a>
+</p>
 
-# innoextract - A tool to unpack installers created by Inno Setup
+# innoextract
 
-[Inno Setup](https://jrsoftware.org/isinfo.php) is a tool to create installers
-for Microsoft Windows applications. innoextract allows to extract such
-installers under non-Windows systems without running the actual installer
-using wine. innoextract currently supports installers created by Inno Setup
-1.2.10 to 7.1.1.
+innoextract unpacks [Inno Setup](https://jrsoftware.org/isinfo.php) installers
+on non-Windows systems without running the installer or using Wine. It supports
+installers created with Inno Setup 1.2.10 through 7.1.1.
 
-In addition to standard Inno Setup installers, innoextract also supports some modified Inno Setup variants including Martijn Laan's My Inno Setup Extensions 1.3.10 to 3.0.6.1 as well as GOG.com's Inno Setup-based game installers. innoextract is able to unpack Wadjet Eye Games installers (to play with AGS), Arx Fatalis patches (for use with Arx Libertatis) as well as various other Inno Setup executables.
+This project began as a fork of Daniel Scharrer's
+[dscharrer/innoextract](https://github.com/dscharrer/innoextract) and is
+maintained independently.
 
-innoextract is available under the ZLIB license - see the LICENSE file.
+innoextract also supports some modified Inno Setup variants, including Martijn
+Laan's My Inno Setup Extensions 1.3.10 to 3.0.6.1 and GOG.com's Inno Setup-based
+game installers. It can unpack Wadjet Eye Games installers for use with AGS,
+Arx Fatalis patches for use with Arx Libertatis, and other
+Inno Setup executables.
 
-See the website for [Linux packages](https://constexpr.org/innoextract/#packages).
+___
 
-## Contact
-
-[Website](https://constexpr.org/innoextract/)
-
-Author: [Daniel Scharrer](https://constexpr.org/)
+- [Dependencies](#dependencies)
+- [Compile and install](#compile-and-install)
+  - [Build options](#build-options)
+  - [Install options](#install-options)
+- [Run](#run)
+- [Limitations](#limitations)
+- [Disclaimer](#disclaimer)
+- [License](#license)
 
 ## Dependencies
 
 * **[Boost](https://www.boost.org/) 1.37** or newer
 * **liblzma** from [xz-utils](https://tukaani.org/xz/) *(optional)*
-* **iconv** (*optional*, either as part of the system libc, as is the case with [glibc](https://www.gnu.org/software/libc/) and [uClibc](https://uclibc.org/), or as a separate [libiconv](https://www.gnu.org/software/libiconv/))
+* **iconv** (*optional*, either as part of the system libc, as is the case with
+  [glibc](https://www.gnu.org/software/libc/) and [uClibc](https://uclibc.org/),
+  or as a separate [libiconv](https://www.gnu.org/software/libiconv/))
 
-For Boost you will need the headers as well as the `iostreams`, `filesystem`, `date_time` and `program_options` libraries. Older Boost versions may work but are not actively supported. The boost `iostreams` library needs to be built with zlib and bzip2 support.
+For Boost you will need the headers as well as the `iostreams`, `filesystem`,
+`date_time` and `program_options` libraries. Older Boost versions may work but
+are not actively supported. The boost `iostreams` library needs to be built with
+zlib and bzip2 support.
 
-While innoextract can be built without liblzma by manually setting `-DUSE_LZMA=OFF`, it is highly recommended and you won't be able to extract most installers created by newer Inno Setup versions without it.
+While innoextract can be built without liblzma by manually setting
+`-DUSE_LZMA=OFF`, it is highly recommended and you won't be able to extract most
+installers created by newer Inno Setup versions without it.
 
-To build innoextract you will also need **[CMake](https://cmake.org/) 2.8** and a working C++ compiler, as well as the development headers for liblzma and boost.
+To build innoextract you will also need **[CMake](https://cmake.org/) 2.8** and
+a working C++ compiler, as well as the development headers for
+liblzma and boost.
 
-See the Website for [operating system-specific instructions](https://constexpr.org/innoextract/install).
+The [original project](https://constexpr.org/innoextract/) lists Linux packages
+and platform-specific [build instructions](https://constexpr.org/innoextract/install).
+Those packages may differ from this version.
 
 ## Compile and install
 
-To compile innoextract, run:
+Run these commands from the source directory to compile innoextract.
 
-    $ mkdir -p build && cd build
-    $ cmake ..
-    $ make
+```sh
+mkdir -p build && cd build
+cmake ..
+make
+```
 
-To install the binaries system-wide, run as root:
+Run the following command as root to install the binaries system-wide.
 
-    # make install
+```sh
+make install
+```
 
-The default build settings are tuned for users - if you plan to make changes to Arx Libertatis you should append the `-DDEVELOPER=1` option to the `cmake` command to enable debug output and fast incremental builds.
+Pass `-D<option>=<value>` to `cmake` to set build and install options.
+For development, use `-DDEVELOPER=1` to enable debug output and fast
+incremental builds.
 
-### Build options:
+### Build options
 
 | Option                    | Default   | Description                                                                                                                                                                                     |
 |---------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -77,16 +109,23 @@ The default build settings are tuned for users - if you plan to make changes to 
 | `RUN_TESTS`               | `OFF`⁷    | Automatically run tests                                                                                                                                                                         |
 | `RUN_TARGET`              | (none)    | Wrapper to run binaries produced in the build process                                                                                                                                           |
 
-1. The builtin charset conversion only supports Windows-1252 and UTF-16LE. This is normally enough for filenames, but custom message strings (which can be included in filenames) may use arbitrary encodings.
+1. The builtin charset conversion only supports Windows-1252 and UTF-16LE. This
+   is normally enough for filenames, but custom message strings (which can be
+   included in filenames) may use arbitrary encodings.
 2. Enabled automatically if `CMAKE_BUILD_TYPE` is set to `Debug`.
 3. Under Windows, the default is `ON`.
 4. Default is `ON` if `USE_STATIC_LIBS` is enabled.
-5. Currently this and enables `DEBUG`, `BUILD_TESTS`, `RUN_TESTS` and `FASTLINK` for faster incremental builds and improved debug output, unless those options have been explicitly specified by the user.
+5. `DEVELOPER` enables `DEBUG`, `BUILD_TESTS`, `RUN_TESTS` and `FASTLINK` for
+   faster incremental builds and improved debug output unless you explicitly
+   set those options.
 6. Enabled automatically if `DEVELOPER` is enabled.
-7. Enabled automatically if `DEVELOPER` is enabled unless cross-compiling without `RUN_TARGET` set
-8. Disabled automatically (set to `default`) if both `SET_OPTIMIZATION_FLAGS` and `FASTLINK` are disabled. `best` will select the most suited linker based on availability and other settings such as `USE_LTO`.
+7. Enabled automatically if `DEVELOPER` is enabled unless cross-compiling
+   without `RUN_TARGET` set.
+8. Disabled automatically (set to `default`) if both `SET_OPTIMIZATION_FLAGS`
+   and `FASTLINK` are disabled. `best` will select the most suited linker based
+   on availability and other settings such as `USE_LTO`.
 
-Install options:
+### Install options
 
 | Option                      | Default              | Description                                   |
 |-----------------------------|----------------------|-----------------------------------------------|
@@ -95,40 +134,59 @@ Install options:
 | `CMAKE_INSTALL_DATAROOTDIR` | `share`              | Location for data files (relative to prefix). |
 | `CMAKE_INSTALL_MANDIR`      | `${DATAROOTDIR}/man` | Location for man pages (relative to prefix).  |
 
-Set options by passing `-D<option>=<value>` to cmake.
-
 ## Run
 
-To extract a setup file to the current directory run:
+Extract an installer into the current directory.
 
-    $ innoextract <file>
+```sh
+innoextract setup.exe
+```
 
-A list of available options can be retrieved using
+List the available options.
 
-    $ innoextract --help
+```sh
+innoextract --help
+```
 
-Documentation is also available as a man page:
+Read the manual page.
 
-    $ man 1 innoextract
+```sh
+man 1 innoextract
+```
 
 ## Limitations
 
-* There is no support for extracting individual components and limited support for filtering by name.
-
+* There is no support for extracting individual components and limited support
+  for filtering by name.
 * Included scripts and checks are not executed.
+* The mapping from Inno Setup variables like the application directory to
+  subdirectories is hard-coded.
+* Names for data slice/disk files in multi-file installers must follow the
+  standard naming scheme.
 
-* The mapping from Inno Setup variables like the application directory to subdirectories is hard-coded.
+A perhaps more complete, but Windows-only, tool to extract Inno Setup files is
+[innounp](http://innounp.sourceforge.net/).
 
-* Names for data slice/disk files in multi-file installers must follow the standard naming scheme.
-
-A perhaps more complete, but Windows-only, tool to extract Inno Setup files is [innounp](http://innounp.sourceforge.net/).
-
-Extracting Windows installer executables created by programs other than Inno Setup is out of the scope of this project. Some of these can be unpacked by the following programs:
+Extracting Windows installer executables created by programs other than
+Inno Setup is out of the scope of this project. The following tools can unpack
+some of these installers:
 
 * [cabextract](https://cabextract.org.uk/)
-
 * [unshield](https://github.com/twogood/unshield)
+
+## Contributing
+
+Want to contribute? Awesome! The most basic way to show your support is to star
+the project, or to raise issues. You can also support this project by [**becoming a sponsor on GitHub**](https://github.com/sponsors/crazy-max)
+or by making a [PayPal donation](https://www.paypal.me/crazyws) to ensure this
+journey continues indefinitely!
+
+Thanks again for your support, it is much appreciated! :pray:
 
 ## Disclaimer
 
 This project is in no way associated with Inno Setup or [jrsoftware.org](https://jrsoftware.org/).
+
+## License
+
+zlib. See [`LICENSE`](LICENSE) for more details.
