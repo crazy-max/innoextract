@@ -88,6 +88,9 @@ shell_command reset =       { "\x1b[m" };
 shell_command current = reset;
 
 void init(is_enabled color, is_enabled progress) {
+	#if defined(_WIN32)
+	using util::isatty;
+	#endif
 	
 	bool is_tty;
 	#if defined(_WIN32) || INNOEXTRACT_HAVE_ISATTY
@@ -238,7 +241,7 @@ void progress::clear(ClearMode mode) {
 		
 		return;
 		
-	} else if(mode == DeferredClear && isatty(1)) {
+	} else if(mode == DeferredClear && util::isatty(1)) {
 		
 		/*
 		 * Special clear mode that leaves the original line but insert new lines before it
