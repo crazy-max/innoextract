@@ -74,7 +74,7 @@ else()
 endif()
 suboption(DEBUG "Build with debug output" BOOL ${default_DEBUG})
 if(DEBUG)
-	add_definitions(-DDEBUG=1)
+	list(APPEND INNOEXTRACT_DEFINITIONS -DDEBUG=1)
 endif()
 
 set(default_USE_STATIC_LIBS OFF)
@@ -145,9 +145,7 @@ include(VersionString)
 # Win32 API
 if(WIN32)
 	# Ensure we aren't using functionalities not found under Window XP SP1
-	add_definitions(-D_WIN32_WINNT=0x0502)
-	add_definitions(-DNOMINMAX)
-	add_definitions(-DWIN32_LEAN_AND_MEAN)
+	list(APPEND INNOEXTRACT_DEFINITIONS -D_WIN32_WINNT=0x0502 -DNOMINMAX -DWIN32_LEAN_AND_MEAN)
 endif()
 
 if(USE_STATIC_LIBS AND NOT MSVC)
@@ -168,8 +166,8 @@ endif()
 if(USE_LZMA)
 	find_package(LZMA REQUIRED)
 	list(APPEND LIBRARIES ${LZMA_LIBRARIES})
-	include_directories(SYSTEM ${LZMA_INCLUDE_DIR})
-	add_definitions(${LZMA_DEFINITIONS})
+	list(APPEND INNOEXTRACT_SYSTEM_INCLUDES ${LZMA_INCLUDE_DIR})
+	list(APPEND INNOEXTRACT_DEFINITIONS ${LZMA_DEFINITIONS})
 	set(INNOEXTRACT_HAVE_LZMA 1)
 else()
 	message(WARNING "\nDisabling LZMA decompression support.\n"
@@ -184,8 +182,7 @@ find_package(Boost REQUIRED COMPONENTS
 	program_options
 )
 set(INNOEXTRACT_BOOST_LIBRARIES ${Boost_LIBRARIES})
-link_directories(${Boost_LIBRARY_DIRS})
-include_directories(SYSTEM ${Boost_INCLUDE_DIR})
+list(APPEND INNOEXTRACT_SYSTEM_INCLUDES ${Boost_INCLUDE_DIR})
 if(NOT Boost_VERSION_MACRO)
 	# CMP0093 changed Boost_VERSION to x.y.z format and provide the old format in Boost_VERSION_MACRO
 	set(Boost_VERSION_MACRO ${Boost_VERSION})
@@ -197,9 +194,9 @@ elseif(Boost_VERSION_MACRO LESS 106900)
 	message(FATAL_ERROR "Could NOT find Boost component system")
 endif()
 list(APPEND LIBRARIES ${INNOEXTRACT_BOOST_LIBRARIES})
-add_definitions(-DBOOST_SYSTEM_DISABLE_THREADS)
+list(APPEND INNOEXTRACT_DEFINITIONS -DBOOST_SYSTEM_DISABLE_THREADS)
 if(WIN32)
-	add_definitions(-DBOOST_SYSTEM_USE_UTF8)
+	list(APPEND INNOEXTRACT_DEFINITIONS -DBOOST_SYSTEM_USE_UTF8)
 endif()
 
 has_static_libs(Boost INNOEXTRACT_BOOST_LIBRARIES)
@@ -265,8 +262,8 @@ elseif(NOT WITH_CONV OR WITH_CONV STREQUAL "iconv")
 	find_package(iconv ${ICONV_REQUIRED})
 	if(ICONV_FOUND)
 		list(APPEND LIBRARIES ${iconv_LIBRARIES})
-		include_directories(SYSTEM ${iconv_INCLUDE_DIR})
-		add_definitions(${iconv_DEFINITIONS})
+		list(APPEND INNOEXTRACT_SYSTEM_INCLUDES ${iconv_INCLUDE_DIR})
+		list(APPEND INNOEXTRACT_DEFINITIONS ${iconv_DEFINITIONS})
 		set(INNOEXTRACT_HAVE_ICONV 1)
 	endif()
 elseif(WITH_CONV AND NOT WITH_CONV STREQUAL "builtin")
@@ -299,14 +296,13 @@ if(NOT WIN32)
 	check_symbol_exists(__GLIBC__ "features.h" HAVE_GLIBC)
 	if(HAVE_GLIBC)
 		set(CMAKE_REQUIRED_DEFINITIONS "-D_GNU_SOURCE=1")
-		add_definitions(-D_GNU_SOURCE=1)
+		list(APPEND INNOEXTRACT_DEFINITIONS -D_GNU_SOURCE=1)
 	endif()
 endif()
 
 if(WIN32)
 	# Define this so that we don't accitenally use ANSI functions
-	add_definitions(-DUNICODE)
-	add_definitions(-D_UNICODE)
+	list(APPEND INNOEXTRACT_DEFINITIONS -DUNICODE -D_UNICODE)
 endif()
 
 
@@ -538,8 +534,6 @@ create_source_groups(ALL_INNOEXTRACT_SOURCES)
 
 # Prepare generated files
 
-include_directories(src ${CMAKE_CURRENT_BINARY_DIR})
-
 configure_file("src/configure.hpp.in" "configure.hpp")
 
 set(VERSION_FILE "${PROJECT_BINARY_DIR}/release.cpp")
@@ -569,6 +563,23 @@ if(MINGW AND USE_LTO AND Boost_USE_STATIC_LIBS AND CMAKE_CXX_COMPILER_ID STREQUA
 		src/stream/block.cpp
 		PROPERTIES COMPILE_OPTIONS "-fno-lto"
 	)
+endif()
+
+# Shared build settings for the CLI and unit tests
+if(CMAKE_VERSION VERSION_LESS 3.13)
+	# target_link_directories requires CMake 3.13.
+	link_directories(${Boost_LIBRARY_DIRS})
+	include_directories(SYSTEM ${INNOEXTRACT_SYSTEM_INCLUDES})
+	include_directories(src ${CMAKE_CURRENT_BINARY_DIR})
+	add_definitions(${INNOEXTRACT_DEFINITIONS} ${INNOEXTRACT_COMPILE_OPTIONS})
+else()
+	add_library(innoextract_config INTERFACE)
+	target_link_directories(innoextract_config INTERFACE ${Boost_LIBRARY_DIRS})
+	target_include_directories(innoextract_config SYSTEM INTERFACE ${INNOEXTRACT_SYSTEM_INCLUDES})
+	target_include_directories(innoextract_config INTERFACE src ${CMAKE_CURRENT_BINARY_DIR})
+	target_compile_definitions(innoextract_config INTERFACE ${INNOEXTRACT_DEFINITIONS})
+	target_compile_options(innoextract_config INTERFACE ${INNOEXTRACT_COMPILE_OPTIONS})
+	list(APPEND LIBRARIES innoextract_config)
 endif()
 
 add_executable(innoextract ${INNOEXTRACT_SOURCES})
