@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
 
+ARG ALPINE_VERSION=3.25
 ARG DEBIAN_VERSION=trixie
 ARG XX_VERSION=1.10.0
 ARG OSXCROSS_VERSION=26.5-r1
@@ -12,6 +13,8 @@ ARG ZLIB_VERSION=1.3.2
 ARG ZLIB_SHA256=d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3
 ARG BOOST_VERSION=1.89.0
 ARG BOOST_SHA256=67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74
+ARG LIBICONV_VERSION=1.19.1
+ARG LIBICONV_SHA256=9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab
 ARG LLVM_MINGW_VERSION=20261215
 ARG LLVM_MINGW_AMD64_SHA256=7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be
 ARG LLVM_MINGW_ARM64_SHA256=8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5
@@ -25,13 +28,25 @@ COPY --from=xx / /
 RUN apt-get update && apt-get install -y --no-install-recommends \
   ca-certificates clang cmake file git lld llvm make ninja-build pkg-config python3 xz-utils
 
-ENV CMAKE_TOOLCHAIN_FILE=/toolchain.cmake CMAKE_GENERATOR=Ninja CMAKE_BUILD_PARALLEL_LEVEL=3
-
-FROM base AS toolchain-linux
+FROM --platform=$BUILDPLATFORM alpine:${ALPINE_VERSION} AS toolchain-linux
+COPY --from=xx / /
+RUN apk add --no-cache clang cmake file git lld llvm make ninja pkgconf python3 xz
 ARG TARGETPLATFORM
-RUN xx-apt-get install -y --no-install-recommends xx-c-essentials xx-cxx-essentials
-ENV CC=xx-clang CXX=xx-clang++
-RUN echo 'set(CMAKE_SYSTEM_NAME Linux)' > /toolchain.cmake
+RUN xx-apk add --no-cache xx-c-essentials xx-cxx-essentials linux-headers
+ENV CC=xx-clang CXX=xx-clang++ LDFLAGS=-static
+ARG LIBICONV_VERSION
+ARG LIBICONV_SHA256
+ADD --checksum=sha256:${LIBICONV_SHA256} https://ftp.gnu.org/gnu/libiconv/libiconv-${LIBICONV_VERSION}.tar.gz /libiconv.tar.gz
+RUN <<'EOT'
+  set -eu
+  echo 'set(CMAKE_SYSTEM_NAME Linux)' > /toolchain.cmake
+  mkdir -p /src/libiconv
+  tar -xf /libiconv.tar.gz --strip-components=1 -C /src/libiconv
+  cd /src/libiconv
+  ./configure --build="$(TARGETPLATFORM= xx-info triple)" --host="$(xx-info triple)" --prefix=/deps --disable-shared --enable-extra-encodings --disable-nls
+  make -j3
+  make install
+EOT
 
 FROM base AS toolchain-darwin
 COPY --from=osxcross /osxsdk /xx-sdk
@@ -69,6 +84,7 @@ RUN <<'EOT'
 EOT
 
 FROM toolchain-${TARGETOS} AS deps
+ENV CMAKE_TOOLCHAIN_FILE=/toolchain.cmake CMAKE_GENERATOR=Ninja CMAKE_BUILD_PARALLEL_LEVEL=3
 ENV CMAKE_PREFIX_PATH=/deps
 ARG BZIP2_VERSION
 ARG BZIP2_SHA256
@@ -138,7 +154,7 @@ RUN --mount=target=.,rw <<'EOT'
   mkdir /out
   cp /install/bin/innoextract$ext /out/innoextract-$suffix$ext
   cp /build/app/unittest$ext /out/unittest-$suffix$ext
-  xx-verify /out/*
+  xx-verify --static /out/*
   file /out/*
 EOT
 

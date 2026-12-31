@@ -167,6 +167,9 @@ man 1 innoextract
   subdirectories is hard-coded.
 * Names for data slice/disk files in multi-file installers must follow the
   standard naming scheme.
+* Linux release binaries statically link musl and GNU libiconv. If filenames
+  in an older installer use an unsupported code page such as IBM930, try
+  [building from source](#compile-and-install) on a glibc-based distribution.
 
 innoextract only handles Inno Setup installers. For other formats, see
 [cabextract](https://cabextract.org.uk/) for Microsoft Cabinet files and
