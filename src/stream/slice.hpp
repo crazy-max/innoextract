@@ -26,6 +26,7 @@
 #ifndef INNOEXTRACT_STREAM_SLICE_HPP
 #define INNOEXTRACT_STREAM_SLICE_HPP
 
+#include <cstring>
 #include <ios>
 #include <string>
 
@@ -42,6 +43,18 @@ struct slice_error : public std::ios_base::failure {
 	explicit slice_error(const std::string & msg) : std::ios_base::failure(msg) { }
 	
 };
+
+//! Size field width in bytes, or zero for an unknown disk slice magic.
+inline size_t slice_size_field_width(const char (&magic)[8]) {
+	if(!std::memcmp(magic, "idskb32\x1a", sizeof(magic))) {
+		return 8;
+	}
+	if(!std::memcmp(magic, "idska32\x1a", sizeof(magic))
+	   || !std::memcmp(magic, "idska16\x1a", sizeof(magic))) {
+		return 4;
+	}
+	return 0;
+}
 
 /*!
  * Abstraction for reading either data embedded inside the setup executable or from

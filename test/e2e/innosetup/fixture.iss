@@ -11,6 +11,9 @@ DefaultGroupName=innoextract e2e
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputBaseFilename=innoextract-e2e
+#ifdef Spanned
+DiskSpanning=yes
+#endif
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
