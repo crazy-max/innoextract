@@ -292,6 +292,21 @@ jobs:
           $manifestLine = "$compiler`t${{ matrix.data_version }}`t$artifactName`n"
           $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
           [System.IO.File]::WriteAllText($manifest, $manifestLine, $utf8NoBom)
+
+          # Exercise both sides of the 6.5.2 disk slice format change and Inno Setup 7.
+          if ($compiler -in '6.5.1', '6.5.2', '7.1.1') {
+            $spanned = "$artifactBase-spanned"
+            & $env:ISCC "/O$artifactDir" "/F$spanned" /DSpanned $fixture
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+            if (!(Test-Path -LiteralPath (Join-Path $artifactDir "$spanned-1.bin"))) {
+              throw "Missing disk slice: $spanned-1.bin"
+            }
+            $manifest = Join-Path $artifactDir "manifest-$compilerId-spanned.tsv"
+            $manifestLine = "$compiler-spanned`t${{ matrix.data_version }}`t$spanned.exe`n"
+            [System.IO.File]::WriteAllText($manifest, $manifestLine, $utf8NoBom)
+          }
           Get-ChildItem -LiteralPath $artifactDir | Select-Object Name, Length | Format-Table -AutoSize
       -
         name: Upload fixture installer
