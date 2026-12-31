@@ -1,4 +1,12 @@
 
+innoextract 1.15.0 (2026-12-31)
+ - Linux release binaries are now fully static
+ - Restored macOS amd64 release binaries and end-to-end extraction tests
+ - Added a software bill of materials (SBOM), build provenance and a signature bundle for each release binary
+ - Switched to Docker Bake to cross-compile Linux, macOS and Windows release binaries
+ - Updated Boost to 1.93.0 and XZ to 5.8.5 for release builds
+ - Removed a Gentoo-specific CMake workaround that cleared the list of libraries to link
+
 innoextract 1.14.0 (2026-12-30)
  - Added support for Inno Setup 7.1.1 installers
  - Added support for the AiR Setup 5.2.0 variant
