@@ -1,0 +1,119 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "helpers:githubDigestChangelogs"
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "dockerfile",
+    "custom.regex"
+  ],
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "2 days",
+  "internalChecksFilter": "strict",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "commitMessageSuffix": ""
+  },
+  "labels": ["kind/dependencies", "bot"],
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "deps{{#if isVulnerabilityAlert}}(security){{/if}}:",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>custom\\.(?:release-archive|homebrew)) depName=(?<depName>\\S+)\\r?\\nARG \\w+_VERSION=(?<currentValue>\\S+)\\r?\\nARG \\w+_SHA256=(?<currentDigest>[a-f0-9]{64})",
+        // Replace both architecture checksums in the same update.
+        "# renovate: datasource=(?<datasource>custom\\.llvm-mingw) depName=(?<depName>\\S+)\\r?\\nARG LLVM_MINGW_VERSION=(?<currentValue>\\d{8})\\r?\\nARG LLVM_MINGW_AMD64_SHA256=(?<currentDigest>[a-f0-9]{64}\\r?\\nARG LLVM_MINGW_ARM64_SHA256=[a-f0-9]{64})"
+      ]
+    }
+  ],
+  "customDatasources": {
+    "homebrew": {
+      "defaultRegistryUrlTemplate": "https://formulae.brew.sh/api/formula/{{packageName}}.json",
+      "transformTemplates": [
+        "{\
+          'releases': [urls.stable.url = (name = 'bzip2' ? 'https://sourceware.org/pub/bzip2/' : 'https://ftpmirror.gnu.org/libiconv/') &\
+            '{{packageName}}-' & versions.stable & '.tar.gz' and\
+            $match($string(urls.stable.checksum), /^[a-f0-9]{64}$/) ? {\
+              'version': versions.stable, 'digest': urls.stable.checksum\
+            }],\
+          'homepage': homepage\
+        }"
+      ]
+    },
+    "release-archive": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/releases?per_page=100",
+      "transformTemplates": [
+        "{\
+          'releases': [$map($[draft = false and prerelease = false], function($r) { (\
+            $name := $substringAfter('{{packageName}}', '/');\
+            $version := $replace($r.tag_name, /^(boost-|v)/, '');\
+            $archive := $name & '-' & $version & ($name = 'boost' ? '-cmake' : '') & '.tar.xz';\
+            $digest := $r.assets[name = $archive].digest;\
+            $match($string($digest), /^sha256:[a-f0-9]{64}$/) and $match($version, /^[0-9]+\\.[0-9]+\\.[0-9]+$/) ? {\
+              'version': $version,\
+              'digest': $substringAfter($digest, 'sha256:'),\
+              'releaseTimestamp': $r.published_at, 'changelogUrl': $r.html_url\
+            }\
+          ) })],\
+          'sourceUrl': 'https://github.com/{{packageName}}'\
+        }"
+      ]
+    },
+    "llvm-mingw": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/releases?per_page=100",
+      "transformTemplates": [
+        "{\
+          'releases': [$map($[draft = false and prerelease = false], function($r) { (\
+            $prefix := 'llvm-mingw-' & $r.tag_name & '-ucrt-ubuntu-22.04-';\
+            $assets := $r.assets[$match($string(digest), /^sha256:[a-f0-9]{64}$/)];\
+            $amd64 := $assets[name = $prefix & 'x86_64.tar.xz'].digest;\
+            $arm64 := $assets[name = $prefix & 'aarch64.tar.xz'].digest;\
+            $match($r.tag_name, /^[0-9]{8}$/) and $exists($amd64) and $exists($arm64) ? {\
+              'version': $r.tag_name,\
+              'digest': $substringAfter($amd64, 'sha256:') & '\\nARG LLVM_MINGW_ARM64_SHA256=' & $substringAfter($arm64, 'sha256:'),\
+              'releaseTimestamp': $r.published_at, 'changelogUrl': $r.html_url\
+            }\
+          ) })],\
+          'sourceUrl': 'https://github.com/{{packageName}}'\
+        }"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "matchDatasources": ["custom.homebrew"],
+      // Homebrew does not provide upstream release timestamps.
+      "minimumReleaseAge": null
+    },
+    {
+      "matchPackageNames": ["crazymax/osxcross"],
+      "versionCompatibility": "^(?<version>.+)(?<compatibility>-alpine)$",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-r(?<revision>\\d+)$"
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["debian"],
+      "versionCompatibility": "^(?<version>[a-z]+)(?<compatibility>-slim)$",
+      "versioning": "debian"
+    },
+    {
+      "matchFileNames": ["Dockerfile"],
+      "commitMessagePrefix": "deps(dockerfile{{#if isVulnerabilityAlert}},security{{/if}}):"
+    },
+    {
+      "matchFileNames": [".github/workflows/**"],
+      "commitMessagePrefix": "deps(ci{{#if isVulnerabilityAlert}},security{{/if}}):"
+    },
+    {
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "commitMessageAction": "bump",
+      "commitMessageTopic": "{{{depName}}}",
+      "commitMessageExtra": "from {{{replace '^v' '' currentValue}}} to {{{replace '^v' '' newValue}}}"
+    }
+  ]
+}

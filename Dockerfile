@@ -1,20 +1,30 @@
 # syntax=docker/dockerfile:1
 
+# renovate: datasource=docker depName=alpine versioning=docker
 ARG ALPINE_VERSION=3.25
+# renovate: datasource=docker depName=debian versioning=debian
 ARG DEBIAN_VERSION=trixie
+# renovate: datasource=docker depName=tonistiigi/xx versioning=docker
 ARG XX_VERSION=1.10.0
+# renovate: datasource=docker depName=crazymax/osxcross versioning=docker
 ARG OSXCROSS_VERSION=26.5-r1
 
+# renovate: datasource=custom.homebrew depName=bzip2
 ARG BZIP2_VERSION=1.0.8
 ARG BZIP2_SHA256=ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269
+# renovate: datasource=custom.release-archive depName=tukaani-project/xz
 ARG XZ_VERSION=5.8.2
 ARG XZ_SHA256=890966ec3f5d5cc151077879e157c0593500a522f413ac50ba26d22a9a145214
+# renovate: datasource=custom.release-archive depName=madler/zlib
 ARG ZLIB_VERSION=1.3.2
 ARG ZLIB_SHA256=d7a0654783a4da529d1bb793b7ad9c3318020af77667bcae35f95d0e42a792f3
+# renovate: datasource=custom.release-archive depName=boostorg/boost
 ARG BOOST_VERSION=1.89.0
 ARG BOOST_SHA256=67acec02d0d118b5de9eb441f5fb707b3a1cdd884be00ca24b9a73c995511f74
+# renovate: datasource=custom.homebrew depName=libiconv
 ARG LIBICONV_VERSION=1.19.1
 ARG LIBICONV_SHA256=9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab
+# renovate: datasource=custom.llvm-mingw depName=mstorsjo/llvm-mingw
 ARG LLVM_MINGW_VERSION=20261215
 ARG LLVM_MINGW_AMD64_SHA256=7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be
 ARG LLVM_MINGW_ARM64_SHA256=8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5
