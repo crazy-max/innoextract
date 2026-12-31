@@ -34,6 +34,19 @@ ctest --test-dir build --output-on-failure --timeout 120
 `DEVELOPER` enables the unit tests. Setting `RUN_TESTS=OFF` lets you run them
 separately with CTest after each build.
 
+## Cross-compiling release binaries
+
+Use Docker Bake to build for one platform or all release platforms.
+
+```sh
+docker buildx bake artifact --set '*.platform=darwin/amd64'
+docker buildx bake artifact-all
+```
+
+Bake writes binaries and tests to `bin/artifact/`. The `artifact-all` target
+creates a subdirectory per platform. Run the matching `unittest-*` binary
+with `--verbose` on the target platform.
+
 ## Testing installer compatibility
 
 [CI](workflows/ci.yml) compiles the [fixture](../test/e2e/innosetup/fixture.iss)
@@ -47,9 +60,7 @@ the workflow run and unzip it into `build/installers`. Keep each installer
 beside its manifest, then run the validator from the repository root.
 
 ```sh
-bash test/e2e/innosetup/validate.sh \
-  --innoextract build/innoextract \
-  --installers build/installers
+bash test/e2e/innosetup/validate.sh --innoextract build/innoextract --installers build/installers
 ```
 
 When adding support for a new Inno Setup version, extend the compiler matrix
