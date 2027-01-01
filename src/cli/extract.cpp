@@ -999,8 +999,11 @@ void process_file(const fs::path & installer, const extract_options & o) {
 	
 	ifs.seekg(std::streamoff(offsets.header_offset));
 	setup::info info;
+	std::string key;
 	try {
-		info.load(ifs, entries, o.codepage);
+		key = info.load(ifs, entries, o.codepage, o.password);
+	} catch(const setup::password_error &) {
+		throw;
 	} catch(const setup::version_error &) {
 		fs::path headerfile = installer;
 		headerfile.replace_extension(".0");
@@ -1031,14 +1034,17 @@ void process_file(const fs::path & installer, const extract_options & o) {
 	
 	bool multiple_sections = print_file_info(o, info);
 	
-	std::string key;
 	if(o.password.empty()) {
 		if(!o.quiet && (o.list || o.test || o.extract) && (info.header.options & setup::header::EncryptionUsed)) {
 			log_warning << "Setup contains encrypted files, use the --password option to extract them";
 		}
-	} else {
+	} else if(key.empty()) {
 		key = info.get_key(o.password);
-		if((info.header.options & setup::header::Password) && !info.check_key(key)) {
+		// Without XChaCha20 we can still list and extract plaintext files.
+		const bool can_check = INNOEXTRACT_HAVE_DECRYPTION
+		                       || info.header.password.type != crypto::PBKDF2_SHA256_XChaCha20;
+		if((info.header.options & setup::header::Password) && (can_check || o.check_password)
+		   && !info.check_key(key)) {
 			if(o.check_password) {
 				throw std::runtime_error("Incorrect password provided");
 			}
@@ -1047,7 +1053,7 @@ void process_file(const fs::path & installer, const extract_options & o) {
 		}
 		#if !INNOEXTRACT_HAVE_DECRYPTION
 		if((o.extract || o.test) && (info.header.options & setup::header::EncryptionUsed)) {
-			log_warning << "Decryption not supported in this build, skipping compressed chunks";
+			log_warning << "Decryption not supported in this build, skipping encrypted files";
 		}
 		key.clear();
 		#endif

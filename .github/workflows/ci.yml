@@ -273,38 +273,37 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $compiler = '${{ matrix.compiler }}'
           $compilerId = $compiler -replace '[^A-Za-z0-9]+', '_'
-          $artifactBase = "e2e-$compilerId"
-          $artifactName = "$artifactBase.exe"
-          $outputDir = Join-Path $env:RUNNER_TEMP 'innosetup-output'
           $artifactDir = Join-Path $env:RUNNER_TEMP 'innosetup-artifact'
-          New-Item -ItemType Directory -Force -Path $outputDir, $artifactDir | Out-Null
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
           $fixture = Join-Path $env:GITHUB_WORKSPACE 'test\e2e\innosetup\fixture.iss'
-          & $env:ISCC "/O$outputDir" "/F$artifactBase" $fixture
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-          $compiledInstaller = Join-Path $outputDir $artifactName
-          if (!(Test-Path -LiteralPath $compiledInstaller)) {
-            throw "Compiled installer missing: $compiledInstaller"
-          }
-          Copy-Item -LiteralPath $compiledInstaller -Destination (Join-Path $artifactDir $artifactName)
-          $manifest = Join-Path $artifactDir "manifest-$compilerId.tsv"
-          $manifestLine = "$compiler`t${{ matrix.data_version }}`t$artifactName`n"
           $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-          [System.IO.File]::WriteAllText($manifest, $manifestLine, $utf8NoBom)
-
+          $variants = @('standard')
           # Exercise both sides of the 6.5.2 disk slice format change and Inno Setup 7.
           if ($compiler -in '6.5.1', '6.5.2', '7.1.1') {
-            $spanned = "$artifactBase-spanned"
-            & $env:ISCC "/O$artifactDir" "/F$spanned" /DSpanned $fixture
+            $variants += 'spanned'
+          }
+          if ($compiler -in '6.5.0', '7.1.1') {
+            $variants += 'encrypted', 'fullencryption'
+          }
+          if ($compiler -eq '7.1.1') {
+            $variants += 'passwordonly'
+          }
+
+          foreach ($variant in $variants) {
+            $suffix = if ($variant -eq 'standard') { '' } else { "-$variant" }
+            $base = "e2e-$compilerId$suffix"
+            & $env:ISCC "/O$artifactDir" "/F$base" "/D$variant" $fixture
             if ($LASTEXITCODE -ne 0) {
               exit $LASTEXITCODE
             }
-            if (!(Test-Path -LiteralPath (Join-Path $artifactDir "$spanned-1.bin"))) {
-              throw "Missing disk slice: $spanned-1.bin"
+            if (!(Test-Path -LiteralPath (Join-Path $artifactDir "$base.exe"))) {
+              throw "Compiled installer missing: $base.exe"
             }
-            $manifest = Join-Path $artifactDir "manifest-$compilerId-spanned.tsv"
-            $manifestLine = "$compiler-spanned`t${{ matrix.data_version }}`t$spanned.exe`n"
+            if ($variant -eq 'spanned' -and !(Test-Path -LiteralPath (Join-Path $artifactDir "$base-1.bin"))) {
+              throw "Missing disk slice: $base-1.bin"
+            }
+            $manifest = Join-Path $artifactDir "manifest-$compilerId$suffix.tsv"
+            $manifestLine = "$compiler$suffix`t${{ matrix.data_version }}`t$base.exe`n"
             [System.IO.File]::WriteAllText($manifest, $manifestLine, $utf8NoBom)
           }
           Get-ChildItem -LiteralPath $artifactDir | Select-Object Name, Length | Format-Table -AutoSize

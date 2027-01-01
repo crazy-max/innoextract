@@ -146,6 +146,12 @@ innoextract --list setup.exe
 innoextract --include app/data setup.exe
 ```
 
+Extract encrypted files using the password on the first line of a UTF-8 file.
+
+```sh
+innoextract --extract --check-password --password-file password.txt setup.exe
+```
+
 List the available options.
 
 ```sh
@@ -160,6 +166,9 @@ man 1 innoextract
 
 ## Limitations
 
+* For installers built with `Encryption=full` (Inno Setup 6.5.0 and later),
+  provide the password even to list files or show installer information.
+  `--data-version` still works without a password.
 * You cannot select individual Inno Setup components. `--include` matches
   complete file or directory names case-insensitively. It cannot match part
   of a filename.

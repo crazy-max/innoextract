@@ -36,6 +36,7 @@
 
 #include "release.hpp"
 #include "crypto/crc32.hpp"
+#include "crypto/xchacha20.hpp"
 #include "setup/version.hpp"
 #include "stream/lzma.hpp"
 #include "util/endian.hpp"
@@ -76,7 +77,30 @@ public:
 	typedef base_type::char_type char_type;
 	typedef base_type::category category;
 	
-	inno_block_filter() : pos(0), length(0) { }
+	inno_block_filter(const std::string & key, block_reader::header_type which) : pos(0), length(0) {
+		#if INNOEXTRACT_HAVE_DECRYPTION
+		encrypted = !key.empty();
+		if(encrypted) {
+			if(key.size() != crypto::xchacha20::key_size + crypto::xchacha20::nonce_size) {
+				throw block_error("unexpected key size");
+			}
+			char nonce[crypto::xchacha20::nonce_size];
+			std::memcpy(nonce, key.c_str() + crypto::xchacha20::key_size, sizeof(nonce));
+			// Inno Setup reserves slice -1 for the password test and -2 and -3
+			// for the primary and secondary header streams respectively.
+			boost::uint32_t context = (which == block_reader::Primary)
+			                          ? boost::uint32_t(-2) : boost::uint32_t(-3);
+			boost::uint32_t slice = util::little_endian::load<boost::uint32_t>(nonce + 8);
+			util::little_endian::store(slice ^ context, nonce + 8);
+			cipher.init(key.c_str(), nonce);
+		}
+		#else
+		(void)which;
+		if(!key.empty()) {
+			throw block_error("Decryption is disabled");
+		}
+		#endif
+	}
 	
 	template <typename Source>
 	bool read_chunk(Source & src) {
@@ -102,6 +126,11 @@ public:
 		if(actual.finalize() != block_crc32) {
 			throw block_error("block CRC32 mismatch");
 		}
+		#if INNOEXTRACT_HAVE_DECRYPTION
+		if(encrypted) {
+			cipher.crypt(buffer, buffer, length);
+		}
+		#endif
 		
 		pos = 0;
 		
@@ -133,6 +162,10 @@ private:
 	size_t pos; //! Current read position in the buffer.
 	size_t length; //! Length of the buffer. This is always 4096 except for the last chunk.
 	char buffer[4096];
+	#if INNOEXTRACT_HAVE_DECRYPTION
+	bool encrypted;
+	crypto::xchacha20 cipher;
+	#endif
 	
 };
 
@@ -150,7 +183,8 @@ NAMES(stream::block_compression, "Compression",
 
 namespace stream {
 
-block_reader::pointer block_reader::get(std::istream & base, const setup::version & version) {
+block_reader::pointer block_reader::get(std::istream & base, const setup::version & version,
+                                        const std::string & key, header_type which) {
 	
 	USE_ENUM_NAMES(block_compression)
 	
@@ -211,7 +245,7 @@ block_reader::pointer block_reader::get(std::istream & base, const setup::versio
 	#endif
 	}
 	
-	fis->push(inno_block_filter(), 4096);
+	fis->push(inno_block_filter(key, which), 4096);
 	
 	fis->push(io::restrict(base, std::streamoff(0), std::streamoff(stored_size)));
 	

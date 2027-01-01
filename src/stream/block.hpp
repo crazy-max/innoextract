@@ -56,6 +56,7 @@ public:
 	
 	typedef std::istream                 type;
 	typedef util::unique_ptr<type>::type pointer;
+	enum header_type { Primary, Secondary };
 	
 	/*!
 	 * Wrap an input stream to read and decompress setup header blocks.
@@ -64,12 +65,12 @@ public:
 	 *
 	 * \param base     The input stream for the main setup files.
 	 *                 It must already be positioned at start of the block stream.
-	 *                 The first block stream starts directly after the \ref setup::version
-	 *                 identifier whose position is given by
-	 *                 \ref loader::offsets::header_offset.
+	 *                 The first block follows the version and optional encryption header.
 	 *                 A second block stream directly follows the first one and contains
 	 *                 the \ref setup::data_entry "data entries".
 	 * \param version  The version of the setup data.
+	 * \param key      Verified key and base nonce, or empty for plaintext headers.
+	 * \param which    Header stream to read.
 	 *
 	 * \throws block_error if the block stream header checksum was invalid,
 	 *                     or if the block compression is not supported by this build.
@@ -78,7 +79,8 @@ public:
 	 *         Reading from this stream may throw a \ref block_error if a block checksum
 	 *         was invalid.
 	 */
-	static pointer get(std::istream & base, const setup::version & version);
+	static pointer get(std::istream & base, const setup::version & version,
+	                   const std::string & key, header_type which);
 	
 };
 

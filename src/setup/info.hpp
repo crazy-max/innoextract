@@ -28,6 +28,7 @@
 
 #include <vector>
 #include <iosfwd>
+#include <stdexcept>
 
 #include "setup/header.hpp"
 #include "setup/version.hpp"
@@ -35,6 +36,10 @@
 #include "util/flags.hpp"
 
 namespace setup {
+
+struct password_error : public std::runtime_error {
+	explicit password_error(const std::string & msg) : std::runtime_error(msg) { }
+};
 
 struct component_entry;
 struct data_entry;
@@ -133,8 +138,15 @@ struct info {
 	 *                \ref loader::offsets::header_offset.
 	 * \param entries What kinds of entries to load.
 	 * \param force_codepage Windows codepage to use for strings in ANSI installers.
+	 * \param password Password for encrypted setup headers.
+	 * \return The verified key for fully encrypted setups, otherwise an empty string.
 	 */
-	void load(std::istream & is, entry_types entries, util::codepage_id force_codepage = 0);
+	std::string load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+	                 const std::string & password);
+
+	//! Read the optional encryption header and return whether files are encrypted.
+	//! Only fully encrypted setups need a key before reading the main header.
+	bool load_encryption_header(std::istream & is, const std::string & password, std::string & key);
 	
 	std::string get_key(const std::string & password);
 	
@@ -146,16 +158,16 @@ private:
 	 * Load setup headers for a specific version.
 	 *
 	 * \param is      The input stream to load the setup headers from.
-	 *                It must already be positioned at start of the compressed headers.
-	 *                The compressed headers start directly after the \ref setup::version
-	 *                identifier whose position is given by
-	 *                \ref loader::offsets::header_offset.
+	 *                It must be positioned just after the version identifier.
 	 * \param entries What kinds of entries to load.
 	 * \param force_codepage Windows codepage to use for strings in ANSI installers.
+	 * \param password Password for encrypted setup headers.
+	 * \param key Verified key for fully encrypted setups.
 	 *
 	 * This function does not set the \ref version member.
 	 */
-	void try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage);
+	void try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+	              const std::string & password, std::string & key);
 	
 	template <class Entry>
 	void load_entries(std::istream & is, entry_types entries, size_t count,

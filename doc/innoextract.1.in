@@ -265,6 +265,8 @@ If the specified directory does not exist, it will be created. However, the pare
 \fB\-P\fP, \fB\-\-password \fIPASSWORD\fP
 Specify the password to decrypt encrypted files. The password is read as UTF-8 and converted to the installer's encoding as needed.
 
+Inno Setup 6.5.0 and later support file-only encryption (\fBEncryption=yes\fP) and full encryption (\fBEncryption=full\fP). Full encryption also protects the setup headers. All operations except \fB\-\-data\-version\fP require the correct password for these installers, even without \fB\-\-check\-password\fP.
+
 Use the \fB\-\-password-file\fP option to load the password from a file or standard input instead. This option cannot be combined with \fB\-\-password-file\fP.
 
 If this password does not match the checksum stored in the installer, encrypted files will be skipped but unencrypted files will still be extracted. Use the \fB\-\-check\-password\fP option to abort processing entirely if the password is incorrect.
