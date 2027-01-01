@@ -21,6 +21,7 @@
 #include "setup/info.hpp"
 
 #include <cassert>
+#include <cstring>
 #include <istream>
 #include <sstream>
 
@@ -189,10 +190,49 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 		entries |= Languages;
 	}
 	
+	// Since 6.5.0, TSetupEncryptionHeader precedes the first compressed block.
+	// It contains the mode, salt, iteration count, base nonce and password test.
+	enum { NoEncryption, EncryptFiles, EncryptFull };
+	const size_t salt_size = 16 + 4 + 24;
+	char encryption[1 + salt_size + sizeof(header.password.check)];
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		boost::uint32_t expected_crc = util::load<boost::uint32_t>(is);
+		if(!is.read(encryption, sizeof(encryption))) {
+			throw std::ios_base::failure("truncated encryption header");
+		}
+		crypto::crc32 checksum;
+		checksum.init();
+		checksum.update(encryption, sizeof(encryption));
+		if(checksum.finalize() != expected_crc) {
+			throw std::ios_base::failure("encryption header checksum mismatch");
+		}
+		if(encryption[0] == EncryptFull) {
+			throw std::runtime_error("Encrypted setup headers are not supported");
+		}
+		if(encryption[0] != NoEncryption && encryption[0] != EncryptFiles) {
+			throw std::ios_base::failure("unknown encryption mode");
+		}
+	}
+
 	stream::block_reader::pointer reader = stream::block_reader::get(is, version);
 	
 	debug("loading main header");
 	header.load(*reader, version);
+	if(version >= INNO_VERSION(6, 5, 0)) {
+		if(encryption[0] == EncryptFiles) {
+			header.options |= header::EncryptionUsed;
+		}
+		// Password checks also apply to installers with unencrypted files.
+		if(header.options & header::Password) {
+			const char * salt = encryption + 1;
+			if(util::little_endian::load<boost::int32_t>(salt + 16) < 1) {
+				throw std::ios_base::failure("invalid password iteration count");
+			}
+			header.password.type = crypto::PBKDF2_SHA256_XChaCha20;
+			header.password_salt.assign(salt, salt_size);
+			std::memcpy(header.password.check, salt + salt_size, sizeof(header.password.check));
+		}
+	}
 	
 	debug("loading languages");
 	load_entries(*reader, entries, header.language_count, languages, Languages);
@@ -299,41 +339,6 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 	if(version.is_ambiguous()) {
 		// Force parsing all headers so that we don't miss any errors.
 		entries |= NoSkip;
-	}
-	
-	if(version >= INNO_VERSION(6, 5, 0)) {
-		// Inno Setup 6.5.0 split the encryption metadata out of
-		// TSetupHeader into a standalone TSetupEncryptionHeader stored on
-		// the outer stream between the version magic and the first block
-		// (Projects/Src/Shared.Struct.pas at tag is-6_5_0 in
-		// https://github.com/jrsoftware/issrc). Read it here so the block
-		// reader starts at the right offset; innoextract does not yet
-		// support actually decrypting 6.5.0+ encrypted installers.
-		boost::uint32_t expected_crc = util::load<boost::uint32_t>(is);
-		crypto::crc32 checksum;
-		checksum.init();
-		boost::uint8_t encryption_use = checksum.load<boost::uint8_t>(is);
-		if(encryption_use != 0) {
-			log_warning << "Encrypted setup not supported; cannot decrypt files";
-		}
-		// 16-byte KDFSalt + 4-byte KDFIterations
-		// + 8-byte BaseNonce.RandomXorStartOffset
-		// + 4-byte BaseNonce.RandomXorFirstSlice
-		// + 12-byte BaseNonce.RemainingRandom (3 x 4 bytes)
-		// + 4-byte PasswordTest = 48 bytes after encryption_use.
-		for(int i = 0; i < 16; i++) {
-			(void)checksum.load<boost::uint8_t>(is);
-		}
-		(void)checksum.load<boost::uint32_t>(is);
-		(void)checksum.load<boost::uint64_t>(is);
-		(void)checksum.load<boost::uint32_t>(is);
-		for(int i = 0; i < 3; i++) {
-			(void)checksum.load<boost::uint32_t>(is);
-		}
-		(void)checksum.load<boost::uint32_t>(is);
-		if(checksum.finalize() != expected_crc) {
-			log_warning << "Encryption header checksum mismatch!";
-		}
 	}
 	
 	bool parsed_without_errors = false;
