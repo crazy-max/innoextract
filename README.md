@@ -111,7 +111,8 @@ development build with tests enabled.
 3. Under Windows, the default is `ON`.
 4. Default is `ON` if `USE_STATIC_LIBS` is enabled.
 5. `DEVELOPER` enables `DEBUG`. `CONTINUOUS_INTEGRATION` enables `WERROR` and
-   `STRICT_USE`. Both modes also change the defaults described below.
+   `STRICT_USE`. Both modes require Python for the C++ style check and fail
+   the build on style errors. They also change the defaults described below.
 6. Enabled by default in developer and CI builds.
 7. Enabled by default in developer and CI builds unless cross-compiling
    without `RUN_TARGET`.
