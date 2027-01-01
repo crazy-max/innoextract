@@ -78,6 +78,21 @@ run() {
 	printf '%s\n' "$output"
 }
 
+expect_failure() {
+	local label=$1
+	local expected=$2
+	local output
+	shift 2
+	if output=$(run "$label" "$@" 2>&1); then
+		echo "$label: command unexpectedly succeeded" >&2
+		return 1
+	fi
+	if [[ $output != *"$expected"* ]]; then
+		echo "$label: expected '$expected', got '$output'" >&2
+		return 1
+	fi
+}
+
 validate_installer() {
 	local artifact_dir=$1
 	local compiler=$2
@@ -88,6 +103,7 @@ validate_installer() {
 	local actual_version
 	local listing
 	local output_dir
+	local args=(--progress=0 --silent)
 
 	if [ ! -f "$installer" ]; then
 		echo "$compiler: installer artifact missing: $installer" >&2
@@ -103,10 +119,18 @@ validate_installer() {
 		return 1
 	fi
 
-	run "$compiler: info" "$innoextract" --progress=0 --info "$installer" >/dev/null
+	if [[ $compiler == *-fullencryption ]]; then
+		expect_failure "$compiler: missing password" "Encrypted setup headers require" \
+			"$innoextract" --info "$installer"
+		expect_failure "$compiler: wrong password" "Incorrect password provided" \
+			"$innoextract" --list --password wrong "$installer"
+		args+=(--password fixture-pass)
+	fi
+
+	run "$compiler: info" "$innoextract" --info "${args[@]}" "$installer" >/dev/null
 
 	listing="$tmp/listing.txt"
-	run "$compiler: list" "$innoextract" --progress=0 --list --silent "$installer" | tr '\\' '/' | tr -d '\r' > "$listing"
+	run "$compiler: list" "$innoextract" --list "${args[@]}" "$installer" | tr '\\' '/' | tr -d '\r' > "$listing"
 	for path in "${expected_paths[@]}"; do
 		if ! grep -Fxq "$path" "$listing"; then
 			echo "$compiler: --list output missed expected path: $path" >&2
@@ -114,10 +138,28 @@ validate_installer() {
 		fi
 	done
 
-	run "$compiler: test" "$innoextract" --progress=0 --test --silent "$installer" >/dev/null
+	if [[ $compiler == *-encrypted ]]; then
+		run "$compiler: extract without password" "$innoextract" --extract --silent \
+			--output-dir "$tmp/locked" "$installer" >/dev/null
+		for path in "${expected_paths[@]}"; do
+			if [ -e "$tmp/locked/$path" ]; then
+				echo "$compiler: extracted $path without a password" >&2
+				return 1
+			fi
+		done
+	fi
+
+	if [[ $compiler == *-encrypted || $compiler == *-passwordonly ]]; then
+		expect_failure "$compiler: wrong password" "Incorrect password provided" \
+			"$innoextract" --check-password --password wrong "$installer"
+		printf '%s\n' fixture-pass > "$tmp/password"
+		args+=(--check-password --password-file "$tmp/password")
+	fi
+
+	run "$compiler: test" "$innoextract" --test "${args[@]}" "$installer" >/dev/null
 
 	output_dir="$tmp/output"
-	run "$compiler: extract" "$innoextract" --progress=0 --extract --silent --output-dir "$output_dir" "$installer" >/dev/null
+	run "$compiler: extract" "$innoextract" --extract "${args[@]}" --output-dir "$output_dir" "$installer" >/dev/null
 	for i in "${!expected_paths[@]}"; do
 		local extracted="$output_dir/${expected_paths[$i]}"
 		local expected="${expected_sources[$i]}"

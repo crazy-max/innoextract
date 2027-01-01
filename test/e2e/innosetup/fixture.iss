@@ -14,6 +14,15 @@ OutputBaseFilename=innoextract-e2e
 #ifdef Spanned
 DiskSpanning=yes
 #endif
+#if defined(Encrypted) || defined(PasswordOnly) || defined(FullEncryption)
+Password=fixture-pass
+#endif
+#ifdef Encrypted
+Encryption=yes
+#endif
+#ifdef FullEncryption
+Encryption=full
+#endif
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
