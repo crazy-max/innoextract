@@ -631,7 +631,13 @@ endif()
 
 # Additional targets.
 
-add_style_check_target(style "${ALL_INNOEXTRACT_SOURCES}" innoextract)
+add_style_check_target(style "${ALL_INNOEXTRACT_SOURCES};${ALL_UNITTEST_SOURCES}" innoextract)
+if(DEVELOPER OR CONTINUOUS_INTEGRATION)
+	if(NOT TARGET style)
+		message(FATAL_ERROR "Python is required for style checks in developer and CI builds")
+	endif()
+	add_dependencies(innoextract style)
+endif()
 
 add_doxygen_target(doc "doc/Doxyfile.in" "VERSION" ".git" "${PROJECT_BINARY_DIR}/doc")
 

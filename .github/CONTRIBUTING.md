@@ -32,7 +32,9 @@ ctest --test-dir build --output-on-failure --timeout 120
 ```
 
 `DEVELOPER` enables the unit tests. Setting `RUN_TESTS=OFF` lets you run them
-separately with CTest after each build.
+separately with CTest after each build. Developer and CI builds also run the
+C++ style check, which requires Python. To run it on its own, use
+`cmake --build build --target style`.
 
 ## Cross-compiling release binaries
 

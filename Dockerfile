@@ -156,9 +156,6 @@ RUN --mount=target=.,rw <<'EOT'
   fi
   cmake -B /build/app -Werror=author -Werror=deprecated -DCONTINUOUS_INTEGRATION=ON -DRUN_TESTS=OFF -DUSE_STATIC_LIBS=ON -DCMAKE_POLICY_DEFAULT_CMP0167=OLD -DBoost_NO_BOOST_CMAKE=ON "$@"
   cmake --build /build/app
-  if ! xx-info is-cross; then
-    cmake --build /build/app --target style
-  fi
   cmake --install /build/app --prefix /install
   suffix="$os-$(xx-info arch)"
   mkdir /out
