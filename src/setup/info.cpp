@@ -182,58 +182,78 @@ void check_is_end(stream::block_reader::pointer & is, const char * what) {
 
 } // anonymous namespace
 
-void info::try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage) {
-	
-	debug("trying to load setup headers for version " << version);
-	
-	if((entries & (Messages | NoSkip)) || (!version.is_unicode() && !force_codepage)) {
-		entries |= Languages;
+bool info::load_encryption_header(std::istream & is, const std::string & password, std::string & key) {
+
+	key.clear();
+	if(version < INNO_VERSION(6, 5, 0)) {
+		return false;
 	}
-	
-	// Since 6.5.0, TSetupEncryptionHeader precedes the first compressed block.
-	// It contains the mode, salt, iteration count, base nonce and password test.
+
+	// TSetupEncryptionHeader contains the mode, salt, iteration count, base nonce and password test.
 	enum { NoEncryption, EncryptFiles, EncryptFull };
 	const size_t salt_size = 16 + 4 + 24;
 	char encryption[1 + salt_size + sizeof(header.password.check)];
-	if(version >= INNO_VERSION(6, 5, 0)) {
-		boost::uint32_t expected_crc = util::load<boost::uint32_t>(is);
-		if(!is.read(encryption, sizeof(encryption))) {
-			throw std::ios_base::failure("truncated encryption header");
-		}
-		crypto::crc32 checksum;
-		checksum.init();
-		checksum.update(encryption, sizeof(encryption));
-		if(checksum.finalize() != expected_crc) {
-			throw std::ios_base::failure("encryption header checksum mismatch");
-		}
-		if(encryption[0] == EncryptFull) {
-			throw std::runtime_error("Encrypted setup headers are not supported");
-		}
-		if(encryption[0] != NoEncryption && encryption[0] != EncryptFiles) {
-			throw std::ios_base::failure("unknown encryption mode");
-		}
+	boost::uint32_t expected_crc = util::load<boost::uint32_t>(is);
+	if(!is.read(encryption, sizeof(encryption))) {
+		throw std::ios_base::failure("truncated encryption header");
+	}
+	crypto::crc32 checksum;
+	checksum.init();
+	checksum.update(encryption, sizeof(encryption));
+	if(checksum.finalize() != expected_crc) {
+		throw std::ios_base::failure("encryption header checksum mismatch");
 	}
 
-	stream::block_reader::pointer reader = stream::block_reader::get(is, version);
-	
+	const char mode = encryption[0];
+	if(mode != NoEncryption && mode != EncryptFiles && mode != EncryptFull) {
+		throw std::ios_base::failure("unknown encryption mode");
+	}
+	const char * salt = encryption + 1;
+	header.password.type = crypto::PBKDF2_SHA256_XChaCha20;
+	header.password_salt.assign(salt, salt_size);
+	std::memcpy(header.password.check, salt + salt_size, sizeof(header.password.check));
+
+	if(mode == EncryptFull) {
+		#if INNOEXTRACT_HAVE_DECRYPTION
+		if(password.empty()) {
+			throw password_error("Encrypted setup headers require --password or --password-file");
+		}
+		// All installers with encrypted headers use Unicode.
+		codepage = util::cp_utf16le;
+		key = get_key(password);
+		if(!check_key(key)) {
+			throw password_error("Incorrect password provided");
+		}
+		#else
+		(void)password;
+		throw password_error("XChaCha20 decryption not supported in this build");
+		#endif
+	}
+	return mode != NoEncryption;
+}
+
+void info::try_load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+                    const std::string & password, std::string & key) {
+
+	debug("trying to load setup headers for version " << version);
+
+	if((entries & (Messages | NoSkip)) || (!version.is_unicode() && !force_codepage)) {
+		entries |= Languages;
+	}
+
+	bool encrypted = load_encryption_header(is, password, key);
+	stream::block_reader::pointer reader =
+		stream::block_reader::get(is, version, key, stream::block_reader::Primary);
+
 	debug("loading main header");
 	header.load(*reader, version);
-	if(version >= INNO_VERSION(6, 5, 0)) {
-		if(encryption[0] == EncryptFiles) {
-			header.options |= header::EncryptionUsed;
-		}
-		// Password checks also apply to installers with unencrypted files.
-		if(header.options & header::Password) {
-			const char * salt = encryption + 1;
-			if(util::little_endian::load<boost::int32_t>(salt + 16) < 1) {
-				throw std::ios_base::failure("invalid password iteration count");
-			}
-			header.password.type = crypto::PBKDF2_SHA256_XChaCha20;
-			header.password_salt.assign(salt, salt_size);
-			std::memcpy(header.password.check, salt + salt_size, sizeof(header.password.check));
-		}
+	if(encrypted) {
+		header.options |= header::EncryptionUsed;
+	} else if(version >= INNO_VERSION(6, 5, 0) && !(header.options & header::Password)) {
+		header.password.type = crypto::None;
+		header.password_salt.clear();
 	}
-	
+
 	debug("loading languages");
 	load_entries(*reader, entries, header.language_count, languages, Languages);
 	
@@ -308,7 +328,7 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 	
 	// restart the compression stream
 	check_is_end(reader, "unknown data at end of primary header stream");
-	reader = stream::block_reader::get(is, version);
+	reader = stream::block_reader::get(is, version, key, stream::block_reader::Secondary);
 	
 	debug("loading data entries");
 	load_entries(*reader, entries, header.data_entry_count, data_entries, DataEntries);
@@ -316,7 +336,8 @@ void info::try_load(std::istream & is, entry_types entries, util::codepage_id fo
 	check_is_end(reader, "unknown data at end of secondary header stream");
 }
 
-void info::load(std::istream & is, entry_types entries, util::codepage_id force_codepage) {
+std::string info::load(std::istream & is, entry_types entries, util::codepage_id force_codepage,
+                       const std::string & password) {
 	
 	version.load(is);
 	
@@ -341,6 +362,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 		entries |= NoSkip;
 	}
 	
+	std::string key;
 	bool parsed_without_errors = false;
 	std::streampos start = is.tellg();
 	for(;;) {
@@ -350,7 +372,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 		try {
 			
 			// Try to parse headers for this version
-			try_load(is, entries, force_codepage);
+			try_load(is, entries, force_codepage, password, key);
 			
 			if(warnings) {
 				// Parsed without errors but with warnings - try other versions first
@@ -362,8 +384,10 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 			}
 			
 			warnings.flush();
-			return;
+			return key;
 			
+		} catch(const password_error &) {
+			throw;
 		} catch(...) {
 			
 			is.clear();
@@ -376,7 +400,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 					// Rewind to a previous version that had better results and report those
 					version.value = listed_version;
 					warnings.restore();
-					try_load(is, entries, force_codepage);
+					try_load(is, entries, force_codepage, password, key);
 				} else {
 					// Otherwise. report results for the current version
 					warnings.flush();
@@ -384,7 +408,7 @@ void info::load(std::istream & is, entry_types entries, util::codepage_id force_
 						throw;
 					}
 				}
-				return;
+				return key;
 			}
 			
 			// Retry with the next version
@@ -410,13 +434,16 @@ std::string info::get_key(const std::string & password) {
 		if(header.password_salt.length() != 20 + crypto::xchacha20::nonce_size) {
 			throw std::runtime_error("unexpected password salt size");
 		}
+		boost::int32_t iterations = util::little_endian::load<boost::int32_t>(&header.password_salt[16]);
+		if(iterations < 1) {
+			throw std::ios_base::failure("invalid password iteration count");
+		}
 		
 		std::string result;
 		result.resize(crypto::xchacha20::key_size + crypto::xchacha20::nonce_size);
 		typedef crypto::pbkdf2<crypto::sha256> pbkdf2;
 		pbkdf2::derive(encoded_password.c_str(), encoded_password.length(), &header.password_salt[0], 16,
-		               util::little_endian::load<boost::uint32_t>(&header.password_salt[16]), &result[0],
-		               crypto::xchacha20::key_size);
+		               size_t(iterations), &result[0], crypto::xchacha20::key_size);
 		
 		std::memcpy(&result[crypto::xchacha20::key_size], &header.password_salt[20],
 		            crypto::xchacha20::nonce_size);
@@ -444,7 +471,8 @@ bool info::check_key(const std::string & key) {
 		
 		char nonce[crypto::xchacha20::nonce_size];
 		std::memcpy(nonce, key.c_str() + crypto::xchacha20::key_size, crypto::xchacha20::nonce_size);
-		*reinterpret_cast<boost::uint32_t *>(nonce + 8) = ~*reinterpret_cast<boost::uint32_t *>(nonce + 8);
+		// Inno Setup reserves slice -1 for the password test.
+		util::little_endian::store(~util::little_endian::load<boost::uint32_t>(nonce + 8), nonce + 8);
 		cipher.init(key.c_str(), nonce);
 		
 		char buffer[] = { 0, 0, 0, 0 };

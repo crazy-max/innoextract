@@ -166,8 +166,9 @@ man 1 innoextract
 
 ## Limitations
 
-* For Inno Setup 6.5.0 and later, innoextract supports file-only encryption
-  (`Encryption=yes`). Encrypted setup headers (`Encryption=full`) are unsupported.
+* For installers built with `Encryption=full` (Inno Setup 6.5.0 and later),
+  provide the password even to list files or show installer information.
+  `--data-version` still works without a password.
 * You cannot select individual Inno Setup components. `--include` matches
   complete file or directory names case-insensitively. It cannot match part
   of a filename.

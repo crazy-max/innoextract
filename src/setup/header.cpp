@@ -513,9 +513,7 @@ void header::load(std::istream & is, const version & version) {
 	}
 	
 	if(version >= INNO_VERSION(6, 5, 0)) {
-		// info::try_load reads the separate encryption header in 6.5.0 and later.
-		password.type = crypto::None;
-		password_salt.clear();
+		// Already read from TSetupEncryptionHeader.
 	} else if(version >= INNO_VERSION(6, 4, 0)) {
 		is.read(password.sha256, 4);
 		password.type = crypto::PBKDF2_SHA256_XChaCha20;
@@ -530,7 +528,7 @@ void header::load(std::istream & is, const version & version) {
 		password.type = crypto::CRC32;
 	}
 	if(version >= INNO_VERSION(6, 5, 0)) {
-		// Already cleared above; nothing to read.
+		// Already read from TSetupEncryptionHeader.
 	} else if(version >= INNO_VERSION(6, 4, 0)) {
 		password_salt.resize(44); // PBKDF2 salt + iteration count + ChaCha2 base nonce
 		is.read(&password_salt[0], std::streamsize(password_salt.length()));

@@ -609,16 +609,17 @@ void print_info(const setup::info & info) {
 	std::cout.setf(old, std::ios_base::boolalpha);
 }
 
-static void dump_headers(std::istream & is, const setup::version & version, const extract_options & o, int i) {
+static void dump_headers(std::istream & is, const setup::version & version, const extract_options & o,
+                         const std::string & key, stream::block_reader::header_type which) {
 	
 	std::string filename;
 	{
 		std::ostringstream oss;
-		oss << "headers" << i << ".bin";
+		oss << "headers" << which << ".bin";
 		filename = oss.str();
 	}
 	
-	const char * type = (i == 0 ? "primary" : "secondary");
+	const char * type = (which == stream::block_reader::Primary ? "primary" : "secondary");
 	if(!o.quiet) {
 		std::cout << "Dumping " << type << " setup headers to \""
 		          << color::white << filename << color::reset << "\"\n";
@@ -638,7 +639,7 @@ static void dump_headers(std::istream & is, const setup::version & version, cons
 	}
 	
 	try {
-		ofs << stream::block_reader::get(is, version)->rdbuf();
+		ofs << stream::block_reader::get(is, version, key, which)->rdbuf();
 	} catch(const std::exception & e) {
 		std::ostringstream oss;
 		oss << "Stream error while dumping " << type << " setup headers!\n";
@@ -651,11 +652,13 @@ static void dump_headers(std::istream & is, const setup::version & version, cons
 
 void dump_headers(std::istream & is, const loader::offsets & offsets, const extract_options & o) {
 	
-	setup::version version;
+	setup::info info;
+	std::string key;
 	is.seekg(std::streamoff(offsets.header_offset));
-	version.load(is);
+	info.version.load(is);
+	info.load_encryption_header(is, o.password, key);
 	
-	dump_headers(is, version, o, 0);
-	dump_headers(is, version, o, 1);
+	dump_headers(is, info.version, o, key, stream::block_reader::Primary);
+	dump_headers(is, info.version, o, key, stream::block_reader::Secondary);
 	
 }
